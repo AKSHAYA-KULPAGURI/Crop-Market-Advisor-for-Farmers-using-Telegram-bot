@@ -1,0 +1,209 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Farmer message: {{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Classify a farmer's Telegram message (English, Telugu or Hindi) into exactly one label. Reply with the label only.\nLabels:\nweather - weather, rain, temperature, forecast\nmarket - crop prices, mandi rates, a message that is only a crop name\nadvice - fertilizer, sowing time, pests, yield, general crop management\ndisease - plant disease, yellow leaves, spots, wilting, pest damage\nirrigation - when or how much to water\ncrop_reco - which crop to grow this season\nfarm_details - show my profile or farm details\nreports - previous reports or history\nlanguage - change language\nalerts_on - turn on alerts or notifications\nalerts_off - stop alerts or notifications\nhelp - help or menu\ngeneral - greetings, thanks, questions that need several data sources (for example whether to harvest tomorrow), anything else"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+      "name": "Classify Intent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3360,
+        1472
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 20,
+          "temperature": 0
+        }
+      },
+      "id": "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+      "name": "Gemini - Intent",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        1696
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Match Button').first().json;\nconst raw = String($input.first().json.text || \"\").toLowerCase().replace(/[^a-z_]/g, \"\");\nconst ok = [\"weather\",\"market\",\"advice\",\"disease\",\"irrigation\",\"crop_reco\",\"farm_details\",\"reports\",\"language\",\"alerts_on\",\"alerts_off\",\"help\",\"general\"];\nlet intent = ok.includes(raw) ? raw : \"general\";\nlet alerts_value = null;\nif (intent === \"alerts_on\") { intent = \"alerts\"; alerts_value = true; }\nif (intent === \"alerts_off\") { intent = \"alerts\"; alerts_value = false; }\nreturn [{ json: Object.assign({}, c, { intent, alerts_value }) }];"
+      },
+      "id": "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+      "name": "Parse Intent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3712,
+        1472
+      ]
+    }
+  ],
+  "connections": {
+    "Classify Intent": {
+      "main": [
+        [
+          {
+            "node": "Parse Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini - Intent": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify Intent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "ca648f38-4e46-4d79-8150-f3ca7c34a12e",
+      "name": "Intake",
+      "nodeIds": [
+        "56b4540a-eb29-4d24-8376-5e3d6a640556",
+        "845d4072-b779-4696-9c0f-b41328149e26",
+        "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+        "2a70bc02-8b6c-4ab7-a25b-094a0bd88858"
+      ],
+      "description": "Telegram message arrives; loads the farmer record and bot settings from the database"
+    },
+    {
+      "id": "efc64162-0f18-49ef-9dad-805d2e5840ad",
+      "name": "Registration",
+      "nodeIds": [
+        "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+        "60bd38e6-42a6-4823-853c-1295373b1801",
+        "ecba5275-c754-42f9-a908-538460000b17",
+        "716ca876-d417-4d7e-ad5c-faba68862e20",
+        "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+        "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15"
+      ],
+      "description": "New farmers pick a language, then fill one details form in a single reply; the bot re-sends it only if fields are wrong, then saves"
+    },
+    {
+      "id": "e2f39a35-6958-465c-9a91-bdaaabc39b2a",
+      "name": "Intent routing",
+      "nodeIds": [
+        "27363114-b6ee-43fd-9415-543839e1e251",
+        "735e75ef-792d-4ee1-93ef-68a593f8817e",
+        "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+        "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+        "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+        "4a318010-d5bb-45c0-88d1-ecd908c8c51e"
+      ],
+      "description": "Matches menu buttons or uses AI to decide what the farmer wants"
+    },
+    {
+      "id": "4b1bfa3f-9ea7-49b9-a909-edb88b5226ff",
+      "name": "Weather",
+      "nodeIds": [
+        "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+        "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+        "49828c61-1704-4d20-b675-06c202701dcb",
+        "0ecf540e-3563-4f32-9381-91addeda3f05",
+        "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+        "b2c29692-fa06-4131-b278-f67269f9830e",
+        "bbb8aeb5-6a3b-4051-83de-54521a146459",
+        "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+        "e33ef553-1cc0-4c29-8312-025d68a502a5"
+      ],
+      "description": "Finds farm location, fetches 7-day forecast and writes a simple farming advisory"
+    },
+    {
+      "id": "4124cc31-25a7-4002-ae36-dc8a83082a02",
+      "name": "Market",
+      "nodeIds": [
+        "c9259fab-1a8c-4b29-8e6d-348755358072",
+        "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+        "52e44302-843c-4b6c-80b0-94c456b8c39e",
+        "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+        "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+        "1b279d0e-596e-4665-9b01-4df03271861e",
+        "4e70caed-b924-49c4-9c02-165b198f5a9b"
+      ],
+      "description": "Fetches mandi prices for the farmer crop and compares nearby markets"
+    },
+    {
+      "id": "b96a0158-38e8-4b63-a4b1-a88c40511737",
+      "name": "AI advisor",
+      "nodeIds": [
+        "597120d8-de56-4886-bbbf-645ae864bda6",
+        "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+        "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+        "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+        "db0a7d68-d60d-47b9-94b9-72c225918546",
+        "58285c35-ff71-4b95-9a15-1ac67a135f15",
+        "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+        "5d6edb73-fc43-420f-bf95-1536469cfe6f",
+        "6c66645a-f615-4f5c-8c74-b39a48cc9fbb"
+      ],
+      "description": "Answers farming questions using chat history, weather and price tools"
+    },
+    {
+      "id": "f6292428-98aa-420d-9b9d-027db02adf11",
+      "name": "Send and log",
+      "nodeIds": [
+        "6a254a5c-18e5-4ab0-ab2f-04dce01870d2",
+        "f4a304f4-5ec5-4a21-bc1d-0ee16aa5377d",
+        "3e360553-b956-4abf-99ff-81f70361f7a1",
+        "f2f3a7ec-d322-4de4-a996-763f57306ecf",
+        "0b89c982-6256-495e-9906-d065d6eb81ad",
+        "2a1f2f10-1c68-492b-8f04-06d7503aa354",
+        "897acda4-478c-4ee4-9834-57586fa4b997",
+        "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+        "861f98bc-879c-47b3-9587-8a2a518c739e"
+      ],
+      "description": "Adds the menu keyboard, replies on Telegram, saves chat and query logs"
+    },
+    {
+      "id": "23a4334c-9447-45e6-abe1-56e1ae6c12a7",
+      "name": "Daily alerts",
+      "nodeIds": [
+        "4409f6ff-fe90-4e6d-8e19-c8a25c144a49",
+        "8ce1e970-22df-4257-aaf5-e23b5eb000c9",
+        "c708dabf-88d1-4a5a-8bb8-7555d937a163",
+        "b4d2ae29-1391-4eef-900c-bafe76db3528",
+        "4209db3a-2f22-4d2c-91b8-dae5abab5c32",
+        "f62ddf6b-7314-4227-b10d-54a1ffc13594",
+        "15d94767-e9bc-4c1a-bab1-f5ff5059e2ba"
+      ],
+      "description": "Every 6 hours checks forecasts and messages opted-in farmers about weather risks"
+    }
+  ],
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-01_Understand_Request",
+  "active": false,
+  "notes": "Extracted node group from the supplied n8n workflow JSON. Cross-workflow links are not automatically rewired."
+}

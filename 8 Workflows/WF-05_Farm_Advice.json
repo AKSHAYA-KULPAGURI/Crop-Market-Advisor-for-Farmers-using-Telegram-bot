@@ -1,0 +1,436 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "conversation_history",
+        "limit": 5,
+        "orderBy": "created_at.desc",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Route Intent\").first().json.telegram_id }}"
+            }
+          ]
+        }
+      },
+      "id": "597120d8-de56-4886-bbbf-645ae864bda6",
+      "name": "Get History",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3968,
+        512
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "history",
+        "options": {}
+      },
+      "id": "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+      "name": "Combine History",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        4192,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Farmer message: {{ $('Prepare Context').first().json.text }}\nDetected topic: {{ ($('Parse Intent').isExecuted ? $('Parse Intent').first().json.intent : $('Match Button').first().json.intent) }}",
+        "options": {
+          "systemMessage": "=You are Crop Mitra, a friendly AI farming assistant for farmers in Telangana and Andhra Pradesh, India, talking on Telegram.\n\nToday: {{ $now.toFormat('yyyy-MM-dd') }}\nFarmer profile (saved in database): {{ JSON.stringify($('Prepare Context').first().json.farmer || {}) }}\nRecent conversation (newest first): {{ JSON.stringify(($json.history || []).filter(h => h.user_message).map(h => ({ q: h.user_message, a: String(h.bot_reply || '').slice(0, 200) }))) }}\n\nLANGUAGE: Always reply in {{ $('Prepare Context').first().json.language }} (Telugu script, Hindi in Devanagari, or English). Keep replies short, simple and practical, use a few emojis, no markdown symbols.\n\nTOOLS - call only the tools the question needs:\n- find_location_coordinates then get_weather_forecast: for weather, irrigation timing, spraying, harvest timing, sowing. Use the farmer's village, else district.\n- get_mandi_prices: for price or sell/harvest decisions. Use the farmer's state and district and the crop. Always state the arrival date and say data is not real-time.\nCombine tool results into ONE clear recommendation when the question needs several sources (for example 'Should I harvest tomorrow?': weather + price + crop stage).\n\nRULES:\n1. Never invent live weather or market prices. If a tool fails or returns nothing, say so.\n2. Use the farmer profile (crop, growth stage, soil, land, location). If the message is only a menu label or too vague, ask one short clarifying question.\n3. For crop problems give possible causes, questions to clarify symptoms, inspection steps, safe management and prevention, and when to contact a local agriculture officer (KVK).\n4. Never give pesticide, fungicide or fertilizer dosages you cannot support. Name product types and say to follow the label and ask a local agriculture officer for dosage.\n5. Do not guarantee yield or profit. Never reveal other farmers' data.",
+          "maxIterations": 8
+        }
+      },
+      "id": "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3424,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 1500,
+          "temperature": 0.3
+        }
+      },
+      "id": "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+      "name": "Gemini - Advisor",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        4640,
+        2016
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Find latitude and longitude of an Indian village or town. Use before get_weather_forecast.",
+        "url": "https://geocoding-api.open-meteo.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "name",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('place_name', 'Village or town name') }}"
+            },
+            {
+              "name": "count",
+              "value": "5"
+            },
+            {
+              "name": "countryCode",
+              "value": "IN"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "db0a7d68-d60d-47b9-94b9-72c225918546",
+      "name": "find_location_coordinates",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        4768,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get the current weather and 7 day forecast (temperature, rain probability, rainfall, wind) for a latitude and longitude. Live data from Open-Meteo.",
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('latitude', 'Latitude', 'number') }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('longitude', 'Longitude', 'number') }}"
+            },
+            {
+              "name": "current",
+              "value": "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,precipitation"
+            },
+            {
+              "name": "daily",
+              "value": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max"
+            },
+            {
+              "name": "forecast_days",
+              "value": "7"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "58285c35-ff71-4b95-9a15-1ac67a135f15",
+      "name": "get_weather_forecast",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        4896,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get recent mandi (market) prices per quintal for a commodity in a state and optionally a district, from Agmarknet / data.gov.in. Commodity examples: Paddy(Common), Cotton, Tomato, Dry Chillies, Maize, Groundnut, Turmeric, Onion. Always report the arrival_date of the records.",
+        "url": "=https://api.data.gov.in/resource/{{ $(\"Bot Settings\").first().json.market_resource_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            },
+            {
+              "name": "filters[commodity]",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('commodity', 'Commodity name as used by Agmarknet') }}"
+            },
+            {
+              "name": "filters[state]",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('state', 'State name') }}"
+            },
+            {
+              "name": "filters[district]",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('district', 'District name, or empty for whole state') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+      "name": "get_mandi_prices",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        5024,
+        2016
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "Cpdjh4L8r7Hr54X0",
+          "name": "data.gov.in API Key (Reswanth) 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "6c66645a-f615-4f5c-8c74-b39a48cc9fbb",
+      "name": "Advisor Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4112,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Get History": {
+      "main": [
+        [
+          {
+            "node": "Combine History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine History": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Advisor Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Gemini - Advisor": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_location_coordinates": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_weather_forecast": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_mandi_prices": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "ca648f38-4e46-4d79-8150-f3ca7c34a12e",
+      "name": "Intake",
+      "nodeIds": [
+        "56b4540a-eb29-4d24-8376-5e3d6a640556",
+        "845d4072-b779-4696-9c0f-b41328149e26",
+        "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+        "2a70bc02-8b6c-4ab7-a25b-094a0bd88858"
+      ],
+      "description": "Telegram message arrives; loads the farmer record and bot settings from the database"
+    },
+    {
+      "id": "efc64162-0f18-49ef-9dad-805d2e5840ad",
+      "name": "Registration",
+      "nodeIds": [
+        "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+        "60bd38e6-42a6-4823-853c-1295373b1801",
+        "ecba5275-c754-42f9-a908-538460000b17",
+        "716ca876-d417-4d7e-ad5c-faba68862e20",
+        "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+        "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15"
+      ],
+      "description": "New farmers pick a language, then fill one details form in a single reply; the bot re-sends it only if fields are wrong, then saves"
+    },
+    {
+      "id": "e2f39a35-6958-465c-9a91-bdaaabc39b2a",
+      "name": "Intent routing",
+      "nodeIds": [
+        "27363114-b6ee-43fd-9415-543839e1e251",
+        "735e75ef-792d-4ee1-93ef-68a593f8817e",
+        "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+        "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+        "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+        "4a318010-d5bb-45c0-88d1-ecd908c8c51e"
+      ],
+      "description": "Matches menu buttons or uses AI to decide what the farmer wants"
+    },
+    {
+      "id": "4b1bfa3f-9ea7-49b9-a909-edb88b5226ff",
+      "name": "Weather",
+      "nodeIds": [
+        "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+        "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+        "49828c61-1704-4d20-b675-06c202701dcb",
+        "0ecf540e-3563-4f32-9381-91addeda3f05",
+        "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+        "b2c29692-fa06-4131-b278-f67269f9830e",
+        "bbb8aeb5-6a3b-4051-83de-54521a146459",
+        "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+        "e33ef553-1cc0-4c29-8312-025d68a502a5"
+      ],
+      "description": "Finds farm location, fetches 7-day forecast and writes a simple farming advisory"
+    },
+    {
+      "id": "4124cc31-25a7-4002-ae36-dc8a83082a02",
+      "name": "Market",
+      "nodeIds": [
+        "c9259fab-1a8c-4b29-8e6d-348755358072",
+        "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+        "52e44302-843c-4b6c-80b0-94c456b8c39e",
+        "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+        "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+        "1b279d0e-596e-4665-9b01-4df03271861e",
+        "4e70caed-b924-49c4-9c02-165b198f5a9b"
+      ],
+      "description": "Fetches mandi prices for the farmer crop and compares nearby markets"
+    },
+    {
+      "id": "b96a0158-38e8-4b63-a4b1-a88c40511737",
+      "name": "AI advisor",
+      "nodeIds": [
+        "597120d8-de56-4886-bbbf-645ae864bda6",
+        "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+        "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+        "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+        "db0a7d68-d60d-47b9-94b9-72c225918546",
+        "58285c35-ff71-4b95-9a15-1ac67a135f15",
+        "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+        "5d6edb73-fc43-420f-bf95-1536469cfe6f",
+        "6c66645a-f615-4f5c-8c74-b39a48cc9fbb"
+      ],
+      "description": "Answers farming questions using chat history, weather and price tools"
+    },
+    {
+      "id": "f6292428-98aa-420d-9b9d-027db02adf11",
+      "name": "Send and log",
+      "nodeIds": [
+        "6a254a5c-18e5-4ab0-ab2f-04dce01870d2",
+        "f4a304f4-5ec5-4a21-bc1d-0ee16aa5377d",
+        "3e360553-b956-4abf-99ff-81f70361f7a1",
+        "f2f3a7ec-d322-4de4-a996-763f57306ecf",
+        "0b89c982-6256-495e-9906-d065d6eb81ad",
+        "2a1f2f10-1c68-492b-8f04-06d7503aa354",
+        "897acda4-478c-4ee4-9834-57586fa4b997",
+        "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+        "861f98bc-879c-47b3-9587-8a2a518c739e"
+      ],
+      "description": "Adds the menu keyboard, replies on Telegram, saves chat and query logs"
+    },
+    {
+      "id": "23a4334c-9447-45e6-abe1-56e1ae6c12a7",
+      "name": "Daily alerts",
+      "nodeIds": [
+        "4409f6ff-fe90-4e6d-8e19-c8a25c144a49",
+        "8ce1e970-22df-4257-aaf5-e23b5eb000c9",
+        "c708dabf-88d1-4a5a-8bb8-7555d937a163",
+        "b4d2ae29-1391-4eef-900c-bafe76db3528",
+        "4209db3a-2f22-4d2c-91b8-dae5abab5c32",
+        "f62ddf6b-7314-4227-b10d-54a1ffc13594",
+        "15d94767-e9bc-4c1a-bab1-f5ff5059e2ba"
+      ],
+      "description": "Every 6 hours checks forecasts and messages opted-in farmers about weather risks"
+    }
+  ],
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-05_Farm_Advice",
+  "active": false,
+  "notes": "Extracted node group from the supplied n8n workflow JSON. Cross-workflow links are not automatically rewired."
+}

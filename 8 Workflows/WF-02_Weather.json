@@ -1,0 +1,429 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nconst f = c.farmer || {};\nreturn [{ json: Object.assign({}, c, { place: f.village || f.district || \"\" }) }];"
+      },
+      "id": "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+      "name": "Prepare Weather Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3664,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://geocoding-api.open-meteo.com/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "name",
+              "value": "={{ $json.place }}"
+            },
+            {
+              "name": "count",
+              "value": "10"
+            },
+            {
+              "name": "countryCode",
+              "value": "IN"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+      "name": "Geocode Location",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3888,
+        736
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Prepare Weather Input').first().json;\nconst f = c.farmer || {};\nconst res = $input.first().json.results || [];\nconst n = s => String(s || \"\").toLowerCase();\nconst best = res.find(r => n(r.admin1) === n(f.state) && n(r.admin2).includes(n(f.district)))\n  || res.find(r => n(r.admin1) === n(f.state))\n  || null;\nreturn [{ json: Object.assign({}, c, { found: !!best, latitude: best ? best.latitude : null, longitude: best ? best.longitude : null, location_name: best ? [best.name, best.admin2, best.admin1].filter(Boolean).join(\", \") : (c.place || \"\") }) }];"
+      },
+      "id": "49828c61-1704-4d20-b675-06c202701dcb",
+      "name": "Pick Coordinates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4112,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "l1",
+              "leftValue": "={{ $json.found }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0ecf540e-3563-4f32-9381-91addeda3f05",
+      "name": "Location Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4336,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.latitude }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.longitude }}"
+            },
+            {
+              "name": "current",
+              "value": "temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,precipitation"
+            },
+            {
+              "name": "daily",
+              "value": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,weather_code"
+            },
+            {
+              "name": "forecast_days",
+              "value": "7"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            },
+            {
+              "name": "temperature_unit",
+              "value": "celsius"
+            },
+            {
+              "name": "wind_speed_unit",
+              "value": "kmh"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+      "name": "Get Weather Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4560,
+        1376
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst input = $('Pick Coordinates').first().json;\nconst daily = response.daily;\nif (!daily || !daily.time || daily.time.length === 0) {\n  return [{ json: { error: true, location: input.location_name } }];\n}\nconst forecast = daily.time.map((date, i) => ({\n  date,\n  max_temperature: daily.temperature_2m_max[i],\n  min_temperature: daily.temperature_2m_min[i],\n  rain_probability: daily.precipitation_probability_max[i],\n  rainfall_mm: daily.precipitation_sum[i],\n  max_wind_speed_kmh: daily.wind_speed_10m_max[i],\n  weather_code: daily.weather_code[i]\n}));\nreturn [{ json: { error: false, location: input.location_name, latitude: input.latitude, longitude: input.longitude, current: response.current || null, timezone: response.timezone, source: \"Open-Meteo\", forecast, fetched_at: new Date().toISOString() } }];"
+      },
+      "id": "b2c29692-fa06-4131-b278-f67269f9830e",
+      "name": "Format Weather Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4784,
+        1376
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (d.error) {\n  return [{ json: { answer: \"The weather service did not respond, so I cannot give a forecast for \" + (d.location || \"your location\") + \" right now. Please try again in a few minutes.\" } }];\n}\nconst cond = code => {\n  if (code === 0) return \"Clear sky\";\n  if (code <= 3) return \"Partly cloudy\";\n  if (code === 45 || code === 48) return \"Fog\";\n  if (code >= 51 && code <= 57) return \"Drizzle\";\n  if (code >= 61 && code <= 67) return \"Rain\";\n  if (code >= 80 && code <= 82) return \"Rain showers\";\n  if (code >= 95) return \"Thunderstorm\";\n  return \"Cloudy\";\n};\nconst fc = d.forecast;\nconst t = fc[0];\nconst next2 = fc.slice(0, 2);\nconst lines = [];\nlines.push(\"Weather for \" + d.location + \" (source: Open-Meteo, live forecast)\");\nif (d.current) {\n  lines.push(\"Now: \" + d.current.temperature_2m + \" C, humidity \" + d.current.relative_humidity_2m + \"%, wind \" + d.current.wind_speed_10m + \" km/h, \" + cond(d.current.weather_code));\n}\nlines.push(\"Today: min \" + t.min_temperature + \" C, max \" + t.max_temperature + \" C, rain chance \" + t.rain_probability + \"%, rainfall \" + t.rainfall_mm + \" mm, wind up to \" + t.max_wind_speed_kmh + \" km/h, \" + cond(t.weather_code));\nlines.push(\"Next days:\");\nfc.slice(1, 5).forEach(x => lines.push(x.date + \": \" + x.min_temperature + \"-\" + x.max_temperature + \" C, rain chance \" + x.rain_probability + \"%, \" + x.rainfall_mm + \" mm, \" + cond(x.weather_code)));\nconst alerts = [];\nfc.slice(0, 3).forEach(x => { if (x.rain_probability >= 60 || x.rainfall_mm >= 10) alerts.push(\"Rain alert on \" + x.date + \" (\" + x.rain_probability + \"% chance, \" + x.rainfall_mm + \" mm)\"); });\nif (alerts.length) { lines.push(\"Alerts:\"); alerts.forEach(a => lines.push(\"- \" + a)); }\nconst rainSoon = next2.some(x => x.rain_probability >= 60 || x.rainfall_mm >= 5);\nconst windy = next2.some(x => x.max_wind_speed_kmh >= 20);\nconst wetSpray = next2.some(x => x.rain_probability >= 40);\nconst calmDry = next2.every(x => x.rain_probability < 30 && x.max_wind_speed_kmh < 30);\nconst extreme = fc.slice(0, 3).some(x => x.max_temperature >= 40 || x.min_temperature <= 8);\nlines.push(\"Advice:\");\nlines.push(\"- Irrigation: \" + (rainSoon ? \"Rain is likely soon, so you can delay irrigation.\" : \"Little rain expected. Check soil moisture and irrigate if the soil is dry.\"));\nlines.push(\"- Spraying: \" + ((windy || wetSpray) ? \"Postpone spraying because of wind or rain.\" : \"Conditions look fine for spraying, early morning or evening is best.\"));\nlines.push(\"- Harvesting: \" + (calmDry ? \"Conditions look suitable for harvesting.\" : \"Avoid harvesting or drying grain outdoors if rain or strong wind is forecast.\"));\nif (extreme) lines.push(\"- Extreme weather: very hot or cold days are forecast. Protect crops and give water in the cool hours.\");\nlines.push(\"This is based on forecast data. Check your field conditions before deciding.\");\nreturn [{ json: { answer: lines.join(\"\\n\") } }];"
+      },
+      "id": "bbb8aeb5-6a3b-4051-83de-54521a146459",
+      "name": "Generate Weather Advisory",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5008,
+        1376
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e33ef553-1cc0-4c29-8312-025d68a502a5",
+      "name": "Weather Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        5232,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Pick Coordinates').first().json;\nreturn [{ json: { answer: \"I could not find the location \" + (c.place ? \"\\\"\" + c.place + \"\\\" \" : \"\") + \"on the map. Please type your nearest town or district name so I can get the weather. I will not guess weather data.\" } }];"
+      },
+      "id": "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+      "name": "Location Missing Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5008,
+        832
+      ]
+    }
+  ],
+  "connections": {
+    "Prepare Weather Input": {
+      "main": [
+        [
+          {
+            "node": "Geocode Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geocode Location": {
+      "main": [
+        [
+          {
+            "node": "Pick Coordinates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Coordinates": {
+      "main": [
+        [
+          {
+            "node": "Location Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location Found?": {
+      "main": [
+        [
+          {
+            "node": "Get Weather Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Location Missing Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather Forecast": {
+      "main": [
+        [
+          {
+            "node": "Format Weather Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weather Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Weather Advisory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Weather Advisory": {
+      "main": [
+        [
+          {
+            "node": "Weather Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location Missing Reply": {
+      "main": [
+        [
+          {
+            "node": "Weather Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "ca648f38-4e46-4d79-8150-f3ca7c34a12e",
+      "name": "Intake",
+      "nodeIds": [
+        "56b4540a-eb29-4d24-8376-5e3d6a640556",
+        "845d4072-b779-4696-9c0f-b41328149e26",
+        "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+        "2a70bc02-8b6c-4ab7-a25b-094a0bd88858"
+      ],
+      "description": "Telegram message arrives; loads the farmer record and bot settings from the database"
+    },
+    {
+      "id": "efc64162-0f18-49ef-9dad-805d2e5840ad",
+      "name": "Registration",
+      "nodeIds": [
+        "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+        "60bd38e6-42a6-4823-853c-1295373b1801",
+        "ecba5275-c754-42f9-a908-538460000b17",
+        "716ca876-d417-4d7e-ad5c-faba68862e20",
+        "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+        "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15"
+      ],
+      "description": "New farmers pick a language, then fill one details form in a single reply; the bot re-sends it only if fields are wrong, then saves"
+    },
+    {
+      "id": "e2f39a35-6958-465c-9a91-bdaaabc39b2a",
+      "name": "Intent routing",
+      "nodeIds": [
+        "27363114-b6ee-43fd-9415-543839e1e251",
+        "735e75ef-792d-4ee1-93ef-68a593f8817e",
+        "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+        "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+        "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+        "4a318010-d5bb-45c0-88d1-ecd908c8c51e"
+      ],
+      "description": "Matches menu buttons or uses AI to decide what the farmer wants"
+    },
+    {
+      "id": "4b1bfa3f-9ea7-49b9-a909-edb88b5226ff",
+      "name": "Weather",
+      "nodeIds": [
+        "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+        "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+        "49828c61-1704-4d20-b675-06c202701dcb",
+        "0ecf540e-3563-4f32-9381-91addeda3f05",
+        "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+        "b2c29692-fa06-4131-b278-f67269f9830e",
+        "bbb8aeb5-6a3b-4051-83de-54521a146459",
+        "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+        "e33ef553-1cc0-4c29-8312-025d68a502a5"
+      ],
+      "description": "Finds farm location, fetches 7-day forecast and writes a simple farming advisory"
+    },
+    {
+      "id": "4124cc31-25a7-4002-ae36-dc8a83082a02",
+      "name": "Market",
+      "nodeIds": [
+        "c9259fab-1a8c-4b29-8e6d-348755358072",
+        "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+        "52e44302-843c-4b6c-80b0-94c456b8c39e",
+        "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+        "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+        "1b279d0e-596e-4665-9b01-4df03271861e",
+        "4e70caed-b924-49c4-9c02-165b198f5a9b"
+      ],
+      "description": "Fetches mandi prices for the farmer crop and compares nearby markets"
+    },
+    {
+      "id": "b96a0158-38e8-4b63-a4b1-a88c40511737",
+      "name": "AI advisor",
+      "nodeIds": [
+        "597120d8-de56-4886-bbbf-645ae864bda6",
+        "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+        "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+        "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+        "db0a7d68-d60d-47b9-94b9-72c225918546",
+        "58285c35-ff71-4b95-9a15-1ac67a135f15",
+        "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+        "5d6edb73-fc43-420f-bf95-1536469cfe6f",
+        "6c66645a-f615-4f5c-8c74-b39a48cc9fbb"
+      ],
+      "description": "Answers farming questions using chat history, weather and price tools"
+    },
+    {
+      "id": "f6292428-98aa-420d-9b9d-027db02adf11",
+      "name": "Send and log",
+      "nodeIds": [
+        "6a254a5c-18e5-4ab0-ab2f-04dce01870d2",
+        "f4a304f4-5ec5-4a21-bc1d-0ee16aa5377d",
+        "3e360553-b956-4abf-99ff-81f70361f7a1",
+        "f2f3a7ec-d322-4de4-a996-763f57306ecf",
+        "0b89c982-6256-495e-9906-d065d6eb81ad",
+        "2a1f2f10-1c68-492b-8f04-06d7503aa354",
+        "897acda4-478c-4ee4-9834-57586fa4b997",
+        "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+        "861f98bc-879c-47b3-9587-8a2a518c739e"
+      ],
+      "description": "Adds the menu keyboard, replies on Telegram, saves chat and query logs"
+    },
+    {
+      "id": "23a4334c-9447-45e6-abe1-56e1ae6c12a7",
+      "name": "Daily alerts",
+      "nodeIds": [
+        "4409f6ff-fe90-4e6d-8e19-c8a25c144a49",
+        "8ce1e970-22df-4257-aaf5-e23b5eb000c9",
+        "c708dabf-88d1-4a5a-8bb8-7555d937a163",
+        "b4d2ae29-1391-4eef-900c-bafe76db3528",
+        "4209db3a-2f22-4d2c-91b8-dae5abab5c32",
+        "f62ddf6b-7314-4227-b10d-54a1ffc13594",
+        "15d94767-e9bc-4c1a-bab1-f5ff5059e2ba"
+      ],
+      "description": "Every 6 hours checks forecasts and messages opted-in farmers about weather risks"
+    }
+  ],
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-02_Weather",
+  "active": false,
+  "notes": "Extracted node group from the supplied n8n workflow JSON. Cross-workflow links are not automatically rewired."
+}

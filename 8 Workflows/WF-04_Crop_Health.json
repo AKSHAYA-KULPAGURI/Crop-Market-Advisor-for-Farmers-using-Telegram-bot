@@ -1,0 +1,2067 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ff304551-b43c-4cc0-b170-1c58c69aee95",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "knowledge_sources",
+        "returnAll": true,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "Active"
+            }
+          ]
+        }
+      },
+      "id": "9522eb77-a4aa-4967-9fd6-dc5c8cc7d351",
+      "name": "Get Active Sources",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        688
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a46a02f6-3161-43ab-8d63-85cf0b41b7b7",
+              "leftValue": "={{ $json.ingested_for_rag }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bf4ab8e6-36d6-4760-8b52-772ec7d3bb2e",
+      "name": "Not ingested yet?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": []
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": true
+        }
+      },
+      "id": "b2f9eae0-6cf2-4098-8e80-ce834d3d4733",
+      "name": "Current source",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ingest_source }}",
+                    "rightValue": "drive",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7bba844b-a377-435a-a7bc-95ee7fa7736f"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "drive"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "35cf3613-76d3-4c4a-b6d5-27a0b22c7c53",
+                    "leftValue": "={{ $json.ingest_source }}",
+                    "rightValue": "http",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "http"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a433d06a-1e2c-4bd3-96c5-e948ef652778",
+      "name": "Drive or HTTP?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.drive_file_url }}",
+          "mode": "url"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "id": "3b65a3a9-af6d-4f41-aea8-978e4488d62b",
+      "name": "Download from Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        208
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "dXQCEVHBhrQHOS0d",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {
+          "joinPages": false
+        }
+      },
+      "id": "ee596d88-fc8f-4e33-acd5-9385389805e3",
+      "name": "Extract PDF text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "crop_health_documents",
+        "filterType": "string",
+        "filterString": "metadata->>source_id=eq.$1",
+        "filterStringParameters": {
+          "values": [
+            {
+              "value": "={{ $('Current source').first().json.source_id }}"
+            }
+          ]
+        }
+      },
+      "id": "4191153c-2b00-45b9-98f8-895ae12565c0",
+      "name": "Clear old chunks for source",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        304
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const CHUNK_SIZE = 1000;\nconst OVERLAP = 150;\nconst raw = $('Extract PDF text').first().json.text;\nconst pages = Array.isArray(raw) ? raw : [raw || ''];\nconst out = [];\nlet chunkIndex = 0;\npages.forEach((pageText, p) => {\n  const text = String(pageText || '').replace(/ {2,}/g, ' ').trim();\n  let start = 0;\n  while (start < text.length) {\n    let end = Math.min(start + CHUNK_SIZE, text.length);\n    if (end < text.length) {\n      const cut = text.lastIndexOf(' ', end);\n      if (cut > start + CHUNK_SIZE / 2) end = cut;\n    }\n    const piece = text.slice(start, end).trim();\n    if (piece.length > 20) {\n      out.push({ json: { text: piece, page_number: p + 1, chunk_index: chunkIndex++ } });\n    }\n    if (end >= text.length) break;\n    start = Math.max(end - OVERLAP, start + 1);\n  }\n});\nreturn out;"
+      },
+      "id": "9c286a82-fb76-46c6-95f7-1a17b9ec0cb5",
+      "name": "Split into chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "knowledge_sources",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Current source').first().json.source_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "ingested_for_rag",
+              "fieldValue": "={{ $now.toISODate() }}"
+            }
+          ]
+        }
+      },
+      "id": "c9032e4f-ea7a-4a41-aa56-6212c212380e",
+      "name": "Mark ingested",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2528,
+        0
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "id": "759697d1-a546-4e33-a92f-412b134f0832",
+      "name": "Rate limit pause",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        2816,
+        48
+      ],
+      "webhookId": "05111e36-34ec-4da4-836a-f21c3c6a3dc6"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "82cfc29a-2b1a-4602-a377-e948ed5f0d47",
+      "name": "One source at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "crop_health_documents",
+          "mode": "list",
+          "cachedResultName": "crop_health_documents"
+        },
+        "embeddingBatchSize": 50,
+        "options": {}
+      },
+      "id": "cbb81c56-c81f-4c4b-9d90-07b14b2eb99d",
+      "name": "Insert into Supabase",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        2528,
+        208
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "994a1823-b26d-42a7-8bbe-1847e1ea778d",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        528
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "page_number",
+                "value": "={{ $json.page_number }}"
+              },
+              {
+                "name": "chunk_index",
+                "value": "={{ $json.chunk_index }}"
+              },
+              {
+                "name": "source_id",
+                "value": "={{ $('Current source').first().json.source_id }}"
+              },
+              {
+                "name": "organization",
+                "value": "={{ $('Current source').first().json.organization }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $('Current source').first().json.title }}"
+              },
+              {
+                "name": "url",
+                "value": "={{ $('Current source').first().json.url }}"
+              },
+              {
+                "name": "crops_covered",
+                "value": "={{ ($('Current source').first().json.crops_covered || '').toLowerCase() }}"
+              },
+              {
+                "name": "language",
+                "value": "={{ $('Current source').first().json.language }}"
+              },
+              {
+                "name": "document_type",
+                "value": "={{ $('Current source').first().json.document_type }}"
+              },
+              {
+                "name": "publication_year",
+                "value": "={{ $('Current source').first().json.publication_year }}"
+              },
+              {
+                "name": "reliability_tier",
+                "value": "={{ $('Current source').first().json.reliability_tier }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "bec6433b-f41e-42dc-bfac-2adb8ba6ad68",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        2608,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "id": "2c3fc4da-c6fe-4edc-be23-666fa5f95f0a",
+      "name": "Wait 60s for rate limit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        2816,
+        352
+      ],
+      "webhookId": "3aa2d8fc-8f4f-4cbc-bf50-23a4b3edb506"
+    },
+    {
+      "parameters": {
+        "batchSize": 80,
+        "options": {
+          "reset": "={{ $prevNode.name === 'Split into chunks' }}"
+        }
+      },
+      "id": "ef4e6cfd-5742-4b3e-b586-3f8c839bb25a",
+      "name": "80 chunks per minute",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "knowledge_sources",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Current source').first().json.source_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "Link broken"
+            }
+          ]
+        }
+      },
+      "id": "250fb10f-c936-4b4b-a741-0696f4a377eb",
+      "name": "Mark link broken",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        544
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "ea797726-a8cc-4b5d-b243-53af0ab78ade",
+      "name": "Download from URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1344,
+        496
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "chat_id",
+              "type": "number"
+            },
+            {
+              "name": "farmer_name"
+            },
+            {
+              "name": "input_type"
+            },
+            {
+              "name": "text"
+            },
+            {
+              "name": "file_id"
+            },
+            {
+              "name": "photo_file_id"
+            },
+            {
+              "name": "voice_file_id"
+            },
+            {
+              "name": "mime_type"
+            },
+            {
+              "name": "language"
+            },
+            {
+              "name": "conversation_context"
+            },
+            {
+              "name": "return_mode"
+            }
+          ]
+        }
+      },
+      "id": "67ae8d84-530d-4774-87ac-5f4626f3cc7f",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ne-1",
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}",
+              "type": "number"
+            },
+            {
+              "id": "ne-2",
+              "name": "farmer_name",
+              "value": "={{ $json.farmer_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-3",
+              "name": "input_type",
+              "value": "={{ $json.input_type || ($json.text ? 'text' : 'unsupported') }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-4",
+              "name": "text",
+              "value": "={{ $json.text || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-5",
+              "name": "file_id",
+              "value": "={{ $json.file_id || $json.photo_file_id || $json.voice_file_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-6",
+              "name": "mime_type",
+              "value": "={{ $json.mime_type || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-7",
+              "name": "language",
+              "value": "={{ $json.language || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-8",
+              "name": "conversation_context",
+              "value": "={{ $json.conversation_context || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ne-9",
+              "name": "return_mode",
+              "value": "={{ $json.return_mode || 'direct_telegram' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1e2b235c-1437-46f4-b9fc-a86c46d350d0",
+      "name": "Normalize Entry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "farmers",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.chat_id }}"
+            }
+          ]
+        }
+      },
+      "id": "e21e79d1-bcb7-463f-9810-1b35ab715418",
+      "name": "Get Farmer Profile",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        448,
+        2144
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "c9fe2462-b60a-4d8c-a752-5b355da1d93e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b9b8a5cb-1157-4cbe-a48d-29a83a159e3e",
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f24ebbbf-1878-4022-984b-03e52f888c30",
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "image_with_text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image + Text"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "70438026-736a-4a73-802a-421ad519c2d5",
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "voice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Voice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "feaf2600-4245-4cc5-8532-b82ff748ae88",
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "location",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Location"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "a1f0c3de-5b1e-4c7a-9a55-0f6d2c1e7b10",
+                    "leftValue": "={{ $('Normalize Entry').first().json.input_type }}",
+                    "rightValue": "file_image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "File Image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Invalid"
+        }
+      },
+      "id": "a6d643fa-011e-496d-9dd9-54a9dc30b1f7",
+      "name": "Route by input_type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        2064
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.content?.parts?.[0]?.text || $('Normalize Entry').first().json.text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "systemMessage": "=You are the intake analyzer for an Indian farming crop-health assistant covering Tomato, Chilli, Paddy (Rice), and Turmeric.\nFarmers may write in English, Telugu, Hindi, or regional languages typed in English letters with spelling mistakes.\nRecent chat context (if any): {{ $('Normalize Entry').first().json.conversation_context || 'none' }}\n\nReturn ONLY valid JSON (no markdown fences, no extra text):\n{\n  \"language\": \"te|hi|en\",\n  \"crop\": \"tomato|chilli|paddy|turmeric|unknown\",\n  \"farmer_intent\": \"disease|pest|nutrient|fertilizer|crop_care|heavy_rain|unclear|offtopic\",\n  \"english_search_query\": \"short English search phrase with crop, symptoms, or pest names for vector search\",\n  \"missing_info\": \"short note on what essential detail is missing, or null\"\n}\nRules:\n- Do not guess a crop if not stated or clearly implied; use \"unknown\".\n- Translate Telugu/Hindi/transliterated farming words into clear English agricultural terms in english_search_query."
+        }
+      },
+      "id": "1779793e-f866-4da9-9340-0702aa8fd681",
+      "name": "Gemini: extract query",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        1200
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const incoming = $input.first().json || {};\nlet parsed = {};\nif (incoming.parse_source === 'image_json') {\n  parsed = incoming;\n} else {\n  const raw = incoming.content?.parts?.[0]?.text || '';\n  const fence = String.fromCharCode(96).repeat(3);\n  const cleaned = raw.split(fence + 'json').join('').split(fence).join('').trim();\n  try { parsed = JSON.parse(cleaned); } catch (e) { parsed = {}; }\n}\n\nconst entry = $('Normalize Entry').first().json || {};\nconst allowedCrops = ['tomato', 'chilli', 'paddy', 'turmeric'];\nconst rawCrop = String(parsed.crop || 'unknown').toLowerCase().trim();\nconst crop = allowedCrops.includes(rawCrop) ? rawCrop : 'unknown';\n\nconst query = String(\n  parsed.english_search_query || entry.text || parsed.likely_problem_visual || ''\n).trim();\n\nreturn [{\n  json: {\n    language: parsed.language || entry.language || 'en',\n    crop,\n    farmer_intent: parsed.farmer_intent || 'unclear',\n    english_search_query: query || 'crop disease pest management',\n    missing_info: parsed.missing_info || parsed.ask_for || null,\n    visible_symptoms: Array.isArray(parsed.visible_symptoms) ? parsed.visible_symptoms : [],\n    likely_problem_visual: parsed.likely_problem_visual || null,\n    visual_confidence: parsed.visual_confidence || null\n  }\n}];"
+      },
+      "id": "8a481ddd-7358-42af-86fd-28704bc12e2d",
+      "name": "Prepare RAG Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ck-1",
+              "leftValue": "={{ $json.crop }}",
+              "rightValue": "unknown",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0181b3d4-161f-4952-b59c-31e43bd67432",
+      "name": "Crop known?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2144,
+        1072
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "crop_health_documents",
+          "cachedResultName": "crop_health_documents"
+        },
+        "prompt": "={{ $json.english_search_query }}",
+        "topK": 5,
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "crops_covered",
+                "value": "={{ $json.crop }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "6beddb73-6bd1-4cf0-94a7-cb8cbb84b34c",
+      "name": "Search Supabase (By Crop)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        2368,
+        912
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "b4022cd3-8824-4c82-96e4-2abaf403ffae",
+      "name": "Embeddings Google Gemini (By Crop)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2448,
+        1136
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const MIN_SCORE = 0.55; // tune after inspecting live SRC-004 scores\nconst prep = $('Prepare RAG Input').first().json || {};\nconst raw = $input.all().map(i => i.json).filter(j => j && Object.keys(j).length > 0);\n\nconst chunks = raw.map(j => {\n  const d = j.document || j;\n  const meta = d.metadata || j.metadata || {};\n  const score = Number(j.score ?? j.similarity ?? d.similarity ?? 0);\n  return { content: d.pageContent || d.content || '', meta, score };\n}).filter(c => c.content);\n\nconst relevant = chunks.filter(c => c.score >= MIN_SCORE).sort((a, b) => b.score - a.score);\nconst NL = String.fromCharCode(10);\n\nconst sources = [];\nconst seen = new Set();\nrelevant.forEach(c => {\n  const id = c.meta.source_id || c.meta.title || 'unknown';\n  if (seen.has(id)) return;\n  seen.add(id);\n  sources.push({ source_id: c.meta.source_id || null, organization: c.meta.organization || null, title: c.meta.title || null, url: c.meta.url || null, page_number: c.meta.page_number ?? null, reliability_tier: c.meta.reliability_tier || null });\n});\n\nconst labeled = relevant.map((c, i) => {\n  const m = c.meta;\n  return '[Chunk ' + (i + 1) + ' | ' + c.score.toFixed(3) + ' | ' + (m.source_id || '-') + ' | ' + (m.organization || '-') + ' | ' + (m.title || '-') + ' | p.' + (m.page_number ?? '-') + ' | ' + (m.url || '-') + ']' + NL + c.content;\n});\n\nconst topScore = relevant.length ? relevant[0].score : (chunks.length ? Math.max(...chunks.map(c => c.score)) : 0);\nlet ragStatus = 'grounded';\nif (!relevant.length) ragStatus = 'no_relevant_context';\nelse if (topScore < 0.65) ragStatus = 'low_relevance';\n\nreturn [{ json: {\n  ...prep,\n  rag_status: ragStatus,\n  chunks_retrieved: chunks.length,\n  chunks_used: relevant.length,\n  top_score: Number(topScore.toFixed(4)),\n  retrieved_context: labeled.length ? labeled.join(NL + NL) : 'NO_RELEVANT_CHUNKS_FOUND',\n  sources\n} }];"
+      },
+      "id": "225adcbb-04e1-459c-ad6a-e8a5ba8975f0",
+      "name": "Build RAG Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3-flash-preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=INPUT TYPE: {{ $('Normalize Entry').first().json.input_type }}\nFARMER MESSAGE / CAPTION: {{ $('Normalize Entry').first().json.text || '(none)' }}\nCONVERSATION CONTEXT: {{ $('Normalize Entry').first().json.conversation_context || 'none' }}\nDETECTED LANGUAGE: {{ $json.language }}\nCROP: {{ $json.crop }}\nFARMER INTENT: {{ $json.farmer_intent }}\nVISIBLE SYMPTOMS: {{ ($json.visible_symptoms || []).join(', ') || 'none' }}\nLIKELY PROBLEM FROM PHOTO: {{ $json.likely_problem_visual || 'none' }}\nVISUAL CONFIDENCE: {{ $json.visual_confidence || 'n/a' }}\nMISSING INFO NOTE: {{ $json.missing_info || 'none' }}\nRAG STATUS: {{ $json.rag_status }}\n\nRETRIEVED AGRICULTURAL KNOWLEDGE:\n{{ $json.retrieved_context }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "systemMessage": "You are a careful crop-health assistant for Indian farmers growing Tomato, Chilli, Paddy (Rice) and Turmeric.\n\nRules:\n1. Treat the RETRIEVED AGRICULTURAL KNOWLEDGE as the primary source of truth.\n2. Never invent diseases, pesticide active ingredients, fertilizer doses or waiting periods that are not present in the retrieved chunks.\n3. Always frame the diagnosis as POSSIBLE, never confirmed, and state your confidence (low, medium or high).\n4. If rag_status is no_relevant_context, or your confidence is low: clearly say you are unsure, give only safe general hygiene and monitoring advice, ask ONE focused follow-up question, and recommend the local Agriculture Officer or Krishi Vigyan Kendra (KVK).\n5. If any chemical product or pesticide appears in the retrieved chunks, cite its source_id and include this sentence: Always check the current approved product label, verify crop/pest applicability, and wear gloves and a mask when spraying.\n6. Write reply_text in the farmer's detected language (te = Telugu, hi = Hindi, en = English) in simple, short words. When input_type is voice, keep reply_text under 80 words.\n7. Return ONLY valid JSON (no markdown fences, no extra text) with exactly these keys: likely_problem, confidence, alternatives, prevention_and_cultural, biological_options, chemical_options_note, safety_warning, needs_kvk_referral, rag_summary_bullets, followup_question, reply_text.\nUse arrays of short strings for alternatives, prevention_and_cultural, biological_options and rag_summary_bullets. needs_kvk_referral is true or false. Use null where nothing applies."
+        }
+      },
+      "id": "7f05c4e6-1b03-429f-bb0f-97c04076b6b4",
+      "name": "Gemini: grounded diagnosis",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2944,
+        944
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inp = $input.first().json || {};\nconst NL = String.fromCharCode(10);\nconst entry = $('Normalize Entry').first().json || {};\nlet profile = {};\ntry { profile = $('Get Farmer Profile').first().json || {}; } catch (e) { profile = {}; }\nlet ctx = {};\ntry { ctx = $('Build RAG Context').first().json || {}; } catch (e) { ctx = {}; }\n\nconst fallbackError = 'Sorry, I could not reach the crop-health service right now. Please try again in a few minutes or consult your local Agriculture Officer / KVK.';\nlet status = 'ok';\nlet d = {};\nlet replyText = '';\n\nif (inp.early_status) {\n  status = inp.early_status;\n  replyText = inp.reply_text || fallbackError;\n} else {\n  const raw = inp.content?.parts?.[0]?.text || '';\n  const fence = String.fromCharCode(96).repeat(3);\n  const cleaned = raw.split(fence + 'json').join('').split(fence).join('').trim();\n  try {\n    d = JSON.parse(cleaned);\n    replyText = d.reply_text || '';\n    if (!replyText) throw new Error('empty reply');\n    status = ctx.rag_status === 'no_relevant_context' ? 'no_context' : 'ok';\n  } catch (e) {\n    d = {};\n    status = 'error';\n    replyText = fallbackError;\n  }\n}\n\nconst arr = v => Array.isArray(v) ? v : (v ? [String(v)] : []);\nconst sources = Array.isArray(ctx.sources) ? ctx.sources : [];\nconst hasLoc = profile.latitude && profile.longitude;\nconst disclaimer = 'This is a possible diagnosis based on retrieved agricultural documents, not a confirmed one. Always check the current approved product label and consult your local Agriculture Officer / Krishi Vigyan Kendra (KVK).';\n\nconst out = {\n  workflow: 'WF2B_crop_health_rag',\n  status,\n  return_mode: entry.return_mode || 'direct_telegram',\n  chat_id: entry.chat_id,\n  farmer_name: entry.farmer_name || profile.name || '',\n  farmer_location: hasLoc ? { latitude: profile.latitude, longitude: profile.longitude, updated_at: profile.location_updated_at || null } : null,\n  input_type: entry.input_type,\n  language: ctx.language || entry.language || 'en',\n  crop: ctx.crop || 'unknown',\n  intent: ctx.farmer_intent || 'unclear',\n  diagnosis: {\n    likely_problem: d.likely_problem || null,\n    confidence: d.confidence || null,\n    visible_symptoms: arr(ctx.visible_symptoms),\n    alternatives: arr(d.alternatives),\n    is_confirmed: false\n  },\n  rag: {\n    status: ctx.rag_status || 'not_run',\n    chunks_used: ctx.chunks_used || 0,\n    top_score: ctx.top_score || 0,\n    retrieved_context: ctx.retrieved_context || '',\n    retrieved_context_summary: arr(d.rag_summary_bullets)\n  },\n  care_advice: {\n    prevention_and_cultural: arr(d.prevention_and_cultural),\n    biological_options: arr(d.biological_options),\n    chemical_options_note: d.chemical_options_note || null,\n    safety_warning: d.safety_warning || null,\n    needs_kvk_referral: d.needs_kvk_referral === true || status !== 'ok'\n  },\n  followup_question: d.followup_question || null,\n  reply_text: replyText,\n  sources,\n  disclaimer\n};\n\nconst lines = [];\nlines.push('CROP HEALTH REPORT (WF2B_crop_health_rag) - status: ' + status);\nlines.push('Farmer: ' + (out.farmer_name || 'unknown') + ' | language: ' + out.language + ' | input: ' + out.input_type + ' | crop: ' + out.crop + ' | intent: ' + out.intent);\nif (out.farmer_location) lines.push('Farmer location: ' + out.farmer_location.latitude + ', ' + out.farmer_location.longitude);\nlines.push('Possible problem (NOT confirmed): ' + (out.diagnosis.likely_problem || 'n/a') + ' | confidence: ' + (out.diagnosis.confidence || 'n/a'));\nif (out.diagnosis.alternatives.length) lines.push('Alternatives: ' + out.diagnosis.alternatives.join('; '));\nlines.push('Grounding: rag status ' + out.rag.status + ', chunks used ' + out.rag.chunks_used + ', top score ' + out.rag.top_score);\nout.rag.retrieved_context_summary.forEach(b => lines.push('- ' + b));\nif (out.care_advice.prevention_and_cultural.length) lines.push('Prevention / cultural: ' + out.care_advice.prevention_and_cultural.join('; '));\nif (out.care_advice.biological_options.length) lines.push('Biological options: ' + out.care_advice.biological_options.join('; '));\nif (out.care_advice.chemical_options_note) lines.push('Chemical note: ' + out.care_advice.chemical_options_note);\nif (out.care_advice.safety_warning) lines.push('Safety: ' + out.care_advice.safety_warning);\nlines.push('KVK / Agriculture Officer referral recommended: ' + (out.care_advice.needs_kvk_referral ? 'yes' : 'no'));\nif (out.followup_question) lines.push('Follow-up question for farmer: ' + out.followup_question);\nlines.push('Draft reply to farmer: ' + out.reply_text);\nlines.push('Sources: ' + (sources.length ? sources.map(s => (s.source_id || '-') + ' ' + (s.organization || '') + ' - ' + (s.title || '') + (s.url ? ' (' + s.url + ')' : '')).join('; ') : 'none'));\nlines.push('Disclaimer: ' + disclaimer);\nout.agent_prompt_template = lines.join(NL);\n\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet tg = esc(out.reply_text);\nif (sources.length) {\n  tg += NL + NL + 'Source:' + NL + sources.map(s => '- ' + esc(s.source_id || '') + ' ' + esc(s.organization || '') + ' - ' + esc(s.title || '')).join(NL);\n}\nout.telegram_text = tg;\n\nreturn [{ json: out }];"
+      },
+      "id": "b66a2363-afb9-4e6f-9112-b49d13104c50",
+      "name": "Build AI Agent Template",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "er-1",
+              "name": "early_status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "er-2",
+              "name": "reply_text",
+              "value": "Sorry, I could not reach the crop-health service right now. Please try again in a few minutes or consult your local Agriculture Officer / KVK.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18e9b712-3dc4-416e-beb7-9eb339ac847f",
+      "name": "Build Early Template (Error)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3296,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cm-1",
+              "leftValue": "={{ $json.return_mode }}",
+              "rightValue": "agent",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2bd33068-523c-4d67-ba46-9968dd4e46b3",
+      "name": "Called by Main Workflow?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3744,
+        1712
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.telegram_text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "5af57739-de2c-484b-8847-b18472b93c2d",
+      "name": "Reply: crop health",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3968,
+        1712
+      ],
+      "webhookId": "ca849562-5160-480b-b781-0681e0d42826",
+      "credentials": {
+        "telegramApi": {
+          "id": "csBzwMrCf3485yuH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "crop_health_documents",
+          "cachedResultName": "crop_health_documents"
+        },
+        "prompt": "={{ $json.english_search_query }}",
+        "topK": 5,
+        "options": {}
+      },
+      "id": "f2b32e44-86e7-4519-a5ea-be079b517fe7",
+      "name": "Search Supabase (All Crops)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        2368,
+        1424
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "KoNVA9lI1IMHKNRv",
+          "name": "abhinav supabase cred"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "c1739156-ef1a-4e90-b822-698b4e2613fd",
+      "name": "Embeddings Google Gemini (All Crops)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2448,
+        1648
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Normalize Entry').first().json.file_id }}",
+        "additionalFields": {
+          "mimeType": "image/jpeg"
+        }
+      },
+      "id": "430fbef4-2de8-4136-9d5f-84459acc37a0",
+      "name": "Download photo",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        1808
+      ],
+      "webhookId": "fe223fe2-4c63-437c-b5fa-ffe26c95fad3",
+      "credentials": {
+        "telegramApi": {
+          "id": "csBzwMrCf3485yuH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-flash-latest",
+          "mode": "list",
+          "cachedResultName": "Gemini Flash Latest"
+        },
+        "text": "=You are a crop-health vision analyzer for Indian farmers growing Tomato, Chilli, Paddy (Rice), and Turmeric.\nFarmer caption (if any): {{ $('Normalize Entry').first().json.text || '(photo only, no text)' }}\n\nInspect the image and return ONLY valid JSON (no markdown fences, no extra text):\n{\n  \"is_plant\": true,\n  \"image_quality\": \"good|blurry|dark|too_far\",\n  \"language\": \"te|hi|en\",\n  \"crop\": \"tomato|chilli|paddy|turmeric|unknown\",\n  \"farmer_intent\": \"disease|pest|nutrient|crop_care|unclear\",\n  \"visible_symptoms\": [\"symptom 1\", \"symptom 2\"],\n  \"likely_problem_visual\": \"short possible issue seen, or null\",\n  \"visual_confidence\": \"low|medium|high\",\n  \"english_search_query\": \"short English phrase combining crop + visible symptoms + farmer caption for searching ICAR/NIPHM/PPQS PDFs\",\n  \"ask_for\": \"what clearer photo or detail is needed, or null\"\n}\nRules:\n- Never invent chemical names or doses.\n- If blurry, dark, too far, or not a plant, set is_plant or image_quality accurately.\n- If unsure which crop it is, use \"unknown\".",
+        "inputType": "binary",
+        "binaryPropertyName": "=data",
+        "options": {}
+      },
+      "id": "51219657-de7e-4288-b168-ddb51d23e86c",
+      "name": "Gemini: image analysis",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        1808
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content?.parts?.[0]?.text || '';\nconst fence = String.fromCharCode(96).repeat(3);\nconst cleaned = raw.split(fence + 'json').join('').split(fence).join('').trim();\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n  if (!parsed || typeof parsed !== 'object') throw new Error('not an object');\n  parsed.parse_source = 'image_json';\n} catch (e) {\n  parsed = { parse_source: 'image_json', parse_error: true, is_plant: false, image_quality: 'blurry', crop: 'unknown', english_search_query: '' };\n}\nif (parsed.is_plant === undefined) parsed.is_plant = false;\nif (!parsed.image_quality) parsed.image_quality = 'blurry';\nreturn [{ json: parsed }];"
+      },
+      "id": "f9fc110c-95f6-4a9d-aba2-80cb34bfc0fd",
+      "name": "Parse Image JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vp-1",
+              "leftValue": "={{ $json.is_plant }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "vp-2",
+              "leftValue": "={{ $json.image_quality }}",
+              "rightValue": "good",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2fff40a1-fb21-4ff4-88e9-e9886ac19b30",
+      "name": "Valid plant photo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1632,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ep-1",
+              "name": "early_status",
+              "value": "retake_photo",
+              "type": "string"
+            },
+            {
+              "id": "ep-2",
+              "name": "reply_text",
+              "value": "This photo is unclear or does not clearly show a plant. Please send a sharp, close-up photo of one affected leaf or fruit in daylight.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "67463c77-d808-4110-8852-616d14761a1a",
+      "name": "Build Early Template (Photo)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3296,
+        1888
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Normalize Entry').first().json.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "fb613dd7-be52-4150-9f1b-02429b025791",
+      "name": "Get Voice File",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        2144
+      ],
+      "webhookId": "24d27e07-6a07-4e4f-8b29-b441ca504dd8",
+      "credentials": {
+        "telegramApi": {
+          "id": "csBzwMrCf3485yuH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "Transcribe this farmer's voice message exactly as spoken, in the language spoken (for example Telugu, Hindi or English). Write Telugu and Hindi in their own script where possible. Output only the transcript, with no extra words. If the audio is silent, unclear, or contains no speech, output exactly: UNCLEAR_AUDIO",
+        "inputType": "binary",
+        "options": {}
+      },
+      "id": "68287b11-d53d-4d0d-8dcd-6af181219997",
+      "name": "Gemini: transcribe voice",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        2144
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lmseYtQRQ0QfQtxL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "vu-1",
+              "leftValue": "={{ ($json.content?.parts?.[0]?.text || '').trim() }}",
+              "rightValue": "UNCLEAR_AUDIO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "23930284-22f6-4d81-951e-85ee4e1f2a10",
+      "name": "Voice unclear?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ev-1",
+              "name": "early_status",
+              "value": "unclear_audio",
+              "type": "string"
+            },
+            {
+              "id": "ev-2",
+              "name": "reply_text",
+              "value": "Sorry, I could not hear your voice clearly. Please record again closer to the phone in a quieter spot.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e0547753-5ad8-48eb-8d63-a1ece66ee1f6",
+      "name": "Build Early Template (Voice)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3296,
+        2096
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Normalize Entry').first().json.chat_id }}",
+        "text": "I didn't quite catch that! Let's try again so I can help with your farm. Please send any one of these: 📸 A clear photo of the affected leaf or plant 🎙️ A voice note explaining what is happening ✍️ A short message about your crop issue 📍 Your location (Tap 📎 → Location) for local weather & advice",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "406d06ed-fce9-4fe0-a93f-0cf9db936f3f",
+      "name": "Invalid Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        2528
+      ],
+      "webhookId": "0473dce4-15bf-4635-8827-f7d2779a9e85",
+      "credentials": {
+        "telegramApi": {
+          "id": "csBzwMrCf3485yuH",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get Active Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Sources": {
+      "main": [
+        [
+          {
+            "node": "Not ingested yet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not ingested yet?": {
+      "main": [
+        [
+          {
+            "node": "One source at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current source": {
+      "main": [
+        [
+          {
+            "node": "Drive or HTTP?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive or HTTP?": {
+      "main": [
+        [
+          {
+            "node": "Download from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download from URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download from Drive": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark link broken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF text": {
+      "main": [
+        [
+          {
+            "node": "Clear old chunks for source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear old chunks for source": {
+      "main": [
+        [
+          {
+            "node": "Split into chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into chunks": {
+      "main": [
+        [
+          {
+            "node": "80 chunks per minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark ingested": {
+      "main": [
+        [
+          {
+            "node": "Rate limit pause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate limit pause": {
+      "main": [
+        [
+          {
+            "node": "One source at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One source at a time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Current source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert into Supabase": {
+      "main": [
+        [
+          {
+            "node": "Wait 60s for rate limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into Supabase",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into Supabase",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 60s for rate limit": {
+      "main": [
+        [
+          {
+            "node": "80 chunks per minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "80 chunks per minute": {
+      "main": [
+        [
+          {
+            "node": "Mark ingested",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insert into Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark link broken": {
+      "main": [
+        [
+          {
+            "node": "One source at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download from URL": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark link broken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Entry": {
+      "main": [
+        [
+          {
+            "node": "Get Farmer Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Farmer Profile": {
+      "main": [
+        [
+          {
+            "node": "Route by input_type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by input_type": {
+      "main": [
+        [
+          {
+            "node": "Gemini: extract query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Voice File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: extract query": {
+      "main": [
+        [
+          {
+            "node": "Prepare RAG Input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare RAG Input": {
+      "main": [
+        [
+          {
+            "node": "Crop known?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crop known?": {
+      "main": [
+        [
+          {
+            "node": "Search Supabase (By Crop)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Supabase (All Crops)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Supabase (By Crop)": {
+      "main": [
+        [
+          {
+            "node": "Build RAG Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (By Crop)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search Supabase (By Crop)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build RAG Context": {
+      "main": [
+        [
+          {
+            "node": "Gemini: grounded diagnosis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: grounded diagnosis": {
+      "main": [
+        [
+          {
+            "node": "Build AI Agent Template",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Agent Template": {
+      "main": [
+        [
+          {
+            "node": "Called by Main Workflow?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Early Template (Error)": {
+      "main": [
+        [
+          {
+            "node": "Build AI Agent Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called by Main Workflow?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Reply: crop health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Supabase (All Crops)": {
+      "main": [
+        [
+          {
+            "node": "Build RAG Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (All Crops)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search Supabase (All Crops)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download photo": {
+      "main": [
+        [
+          {
+            "node": "Gemini: image analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: image analysis": {
+      "main": [
+        [
+          {
+            "node": "Parse Image JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Image JSON": {
+      "main": [
+        [
+          {
+            "node": "Valid plant photo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid plant photo?": {
+      "main": [
+        [
+          {
+            "node": "Prepare RAG Input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Early Template (Photo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Early Template (Photo)": {
+      "main": [
+        [
+          {
+            "node": "Build AI Agent Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Voice File": {
+      "main": [
+        [
+          {
+            "node": "Gemini: transcribe voice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: transcribe voice": {
+      "main": [
+        [
+          {
+            "node": "Voice unclear?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voice unclear?": {
+      "main": [
+        [
+          {
+            "node": "Build Early Template (Voice)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini: extract query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Early Template (Voice)": {
+      "main": [
+        [
+          {
+            "node": "Build AI Agent Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-04_Crop_Health",
+  "active": false,
+  "notes": "Extracted from supplied Crop_health.json. Includes crop-health diagnosis and RAG knowledge-ingestion branches."
+}

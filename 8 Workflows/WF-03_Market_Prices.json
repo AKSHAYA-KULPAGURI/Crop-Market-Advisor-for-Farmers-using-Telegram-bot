@@ -1,0 +1,348 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nconst f = c.farmer || {};\nconst CROPS = [\n [\"Paddy(Common)\",[\"paddy\",\"rice\",\"dhan\",\"వరి\",\"వడ్లు\",\"धान\",\"चावल\"]],\n [\"Cotton\",[\"cotton\",\"పత్తి\",\"कपास\"]],\n [\"Tomato\",[\"tomato\",\"టమాటా\",\"టమోటా\",\"टमाटर\"]],\n [\"Dry Chillies\",[\"chilli\",\"chili\",\"mirchi\",\"మిరప\",\"मिर्च\"]],\n [\"Maize\",[\"maize\",\"corn\",\"మొక్కజొన్న\",\"मक्का\"]],\n [\"Groundnut\",[\"groundnut\",\"peanut\",\"వేరుశనగ\",\"मूंगफली\"]],\n [\"Turmeric\",[\"turmeric\",\"పసుపు\",\"हल्दी\"]],\n [\"Onion\",[\"onion\",\"ఉల్లి\",\"प्याज\"]],\n [\"Potato\",[\"potato\",\"బంగాళాదుంప\",\"आलू\"]],\n [\"Banana\",[\"banana\",\"అరటి\",\"केला\"]],\n [\"Bengal Gram(Gram)(Whole)\",[\"gram\",\"chickpea\",\"శనగ\",\"चना\"]],\n [\"Soyabean\",[\"soybean\",\"soyabean\",\"సోయా\",\"सोयाबीन\"]],\n [\"Jowar(Sorghum)\",[\"jowar\",\"sorghum\",\"జొన్న\",\"ज्वार\"]]\n];\nconst find = s => { const n = String(s || \"\").toLowerCase(); for (const cr of CROPS) { if (cr[1].some(k => n.includes(k))) return cr[0]; } return null; };\nlet commodity = find(c.text);\nif (!commodity) { const list = String(f.crops || \"\").split(\",\"); for (const x of list) { const m = find(x); if (m) { commodity = m; break; } } }\nreturn [{ json: Object.assign({}, c, { commodity, has_crop: !!commodity, state: f.state || \"\", district: f.district || \"\" }) }];"
+      },
+      "id": "c9259fab-1a8c-4b29-8e6d-348755358072",
+      "name": "Prepare Market Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3664,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "k1",
+              "leftValue": "={{ $json.has_crop }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+      "name": "Crop Known?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3888,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.data.gov.in/resource/{{ $(\"Bot Settings\").first().json.market_resource_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "limit",
+              "value": "200"
+            },
+            {
+              "name": "offset",
+              "value": "0"
+            },
+            {
+              "name": "filters[commodity]",
+              "value": "={{ $json.commodity }}"
+            },
+            {
+              "name": "filters[state]",
+              "value": "={{ $json.state }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "52e44302-843c-4b6c-80b0-94c456b8c39e",
+      "name": "Get Mandi Prices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4416,
+        1232
+      ],
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "4FM181zG9phvSvPQ",
+          "name": "data.gov.in API Key (Reswanth)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst input = $('Prepare Market Input').first().json;\nconst records = response.records;\nif (!Array.isArray(records)) {\n  return [{ json: { status: \"api_error\", requested_crop: input.commodity, requested_state: input.state, requested_district: input.district, prices: [] } }];\n}\nconst nz = v => String(v || \"\").trim().toLowerCase();\nconst clean = records.map(r => ({\n  state: r.state, district: r.district, market: r.market, commodity: r.commodity, variety: r.variety,\n  arrival_date: r.arrival_date, min_price: Number(r.min_price), max_price: Number(r.max_price), modal_price: Number(r.modal_price)\n})).filter(r => Number.isFinite(r.modal_price) && Number.isFinite(r.min_price) && Number.isFinite(r.max_price) && nz(r.state) === nz(input.state) && nz(r.commodity) === nz(input.commodity));\nconst dk = nz(input.district);\nconst isLocal = r => { const d = nz(r.district); return dk !== \"\" && (d === dk || d.includes(dk) || dk.includes(d)); };\nconst local = clean.filter(isLocal);\nconst nearby = clean.filter(r => !isLocal(r)).slice(0, 8);\nreturn [{ json: { status: clean.length ? \"success\" : \"no_records\", requested_crop: input.commodity, requested_state: input.state, requested_district: input.district, local, nearby, result_count: clean.length } }];"
+      },
+      "id": "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+      "name": "Filter and Clean Prices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst s = $('Bot Settings').first().json;\nif (d.status === \"api_error\") {\n  return [{ json: { answer: \"The market price service did not respond, so I cannot show prices for \" + d.requested_crop + \" right now. Please try again later. I will not guess prices.\" } }];\n}\nif (d.status === \"no_records\") {\n  return [{ json: { answer: \"No recent mandi price records were found for \" + d.requested_crop + \" in \" + d.requested_state + \". Try another crop or check again later.\" } }];\n}\nconst toDate = s => { const p = String(s || \"\").split(\"/\"); return p.length === 3 ? new Date(p[2] + \"-\" + p[1] + \"-\" + p[0]) : null; };\nconst byPrice = (a, b) => b.modal_price - a.modal_price;\nconst show = r => r.market + \" (\" + r.district + \"): min Rs \" + r.min_price + \", max Rs \" + r.max_price + \", modal Rs \" + r.modal_price + \" per quintal, date \" + r.arrival_date;\nconst lines = [];\nlines.push(d.requested_crop + \" market prices (per quintal)\");\nconst local = d.local.slice().sort(byPrice).slice(0, 5);\nconst nearby = d.nearby.slice().sort(byPrice).slice(0, 5);\nif (local.length) { lines.push(\"In your district (\" + d.requested_district + \"):\"); local.forEach(r => lines.push(\"- \" + show(r))); }\nelse { lines.push(\"No records for your district (\" + d.requested_district + \") today.\"); }\nif (nearby.length) { lines.push(\"Other markets in \" + d.requested_state + \":\"); nearby.forEach(r => lines.push(\"- \" + show(r))); }\nconst all = d.local.concat(d.nearby);\nconst best = all.slice().sort(byPrice)[0];\nlines.push(\"Highest modal price: Rs \" + best.modal_price + \" per quintal at \" + best.market + \" (\" + best.district + \").\");\nlet latest = null;\nall.forEach(r => { const x = toDate(r.arrival_date); if (x && (!latest || x > latest)) latest = x; });\nif (latest) {\n  const days = Math.floor((Date.now() - latest.getTime()) / 86400000);\n  lines.push(\"Last market update: \" + latest.toISOString().slice(0, 10) + (days > 3 ? \" (\" + days + \" days old, this is not live data)\" : \"\"));\n}\nlines.push(\"Source: \" + s.market_source + \". \" + s.market_update_note);\nreturn [{ json: { answer: lines.join(\"\\n\") } }];"
+      },
+      "id": "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+      "name": "Compare Markets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4864,
+        1232
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4e70caed-b924-49c4-9c02-165b198f5a9b",
+      "name": "Market Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        5088,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { answer: \"Which crop do you want the market price for? For example: Paddy, Cotton, Tomato, Chilli, Maize, Groundnut, Turmeric or Onion. Please type the crop name.\" } }];"
+      },
+      "id": "1b279d0e-596e-4665-9b01-4df03271861e",
+      "name": "Ask Which Crop",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        1024
+      ]
+    }
+  ],
+  "connections": {
+    "Prepare Market Input": {
+      "main": [
+        [
+          {
+            "node": "Crop Known?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crop Known?": {
+      "main": [
+        [
+          {
+            "node": "Get Mandi Prices",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Which Crop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Mandi Prices": {
+      "main": [
+        [
+          {
+            "node": "Filter and Clean Prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter and Clean Prices": {
+      "main": [
+        [
+          {
+            "node": "Compare Markets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare Markets": {
+      "main": [
+        [
+          {
+            "node": "Market Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Which Crop": {
+      "main": [
+        [
+          {
+            "node": "Market Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "ca648f38-4e46-4d79-8150-f3ca7c34a12e",
+      "name": "Intake",
+      "nodeIds": [
+        "56b4540a-eb29-4d24-8376-5e3d6a640556",
+        "845d4072-b779-4696-9c0f-b41328149e26",
+        "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+        "2a70bc02-8b6c-4ab7-a25b-094a0bd88858"
+      ],
+      "description": "Telegram message arrives; loads the farmer record and bot settings from the database"
+    },
+    {
+      "id": "efc64162-0f18-49ef-9dad-805d2e5840ad",
+      "name": "Registration",
+      "nodeIds": [
+        "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+        "60bd38e6-42a6-4823-853c-1295373b1801",
+        "ecba5275-c754-42f9-a908-538460000b17",
+        "716ca876-d417-4d7e-ad5c-faba68862e20",
+        "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+        "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15"
+      ],
+      "description": "New farmers pick a language, then fill one details form in a single reply; the bot re-sends it only if fields are wrong, then saves"
+    },
+    {
+      "id": "e2f39a35-6958-465c-9a91-bdaaabc39b2a",
+      "name": "Intent routing",
+      "nodeIds": [
+        "27363114-b6ee-43fd-9415-543839e1e251",
+        "735e75ef-792d-4ee1-93ef-68a593f8817e",
+        "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+        "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+        "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+        "4a318010-d5bb-45c0-88d1-ecd908c8c51e"
+      ],
+      "description": "Matches menu buttons or uses AI to decide what the farmer wants"
+    },
+    {
+      "id": "4b1bfa3f-9ea7-49b9-a909-edb88b5226ff",
+      "name": "Weather",
+      "nodeIds": [
+        "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+        "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+        "49828c61-1704-4d20-b675-06c202701dcb",
+        "0ecf540e-3563-4f32-9381-91addeda3f05",
+        "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+        "b2c29692-fa06-4131-b278-f67269f9830e",
+        "bbb8aeb5-6a3b-4051-83de-54521a146459",
+        "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+        "e33ef553-1cc0-4c29-8312-025d68a502a5"
+      ],
+      "description": "Finds farm location, fetches 7-day forecast and writes a simple farming advisory"
+    },
+    {
+      "id": "4124cc31-25a7-4002-ae36-dc8a83082a02",
+      "name": "Market",
+      "nodeIds": [
+        "c9259fab-1a8c-4b29-8e6d-348755358072",
+        "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+        "52e44302-843c-4b6c-80b0-94c456b8c39e",
+        "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+        "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+        "1b279d0e-596e-4665-9b01-4df03271861e",
+        "4e70caed-b924-49c4-9c02-165b198f5a9b"
+      ],
+      "description": "Fetches mandi prices for the farmer crop and compares nearby markets"
+    },
+    {
+      "id": "b96a0158-38e8-4b63-a4b1-a88c40511737",
+      "name": "AI advisor",
+      "nodeIds": [
+        "597120d8-de56-4886-bbbf-645ae864bda6",
+        "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+        "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+        "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+        "db0a7d68-d60d-47b9-94b9-72c225918546",
+        "58285c35-ff71-4b95-9a15-1ac67a135f15",
+        "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+        "5d6edb73-fc43-420f-bf95-1536469cfe6f",
+        "6c66645a-f615-4f5c-8c74-b39a48cc9fbb"
+      ],
+      "description": "Answers farming questions using chat history, weather and price tools"
+    },
+    {
+      "id": "f6292428-98aa-420d-9b9d-027db02adf11",
+      "name": "Send and log",
+      "nodeIds": [
+        "6a254a5c-18e5-4ab0-ab2f-04dce01870d2",
+        "f4a304f4-5ec5-4a21-bc1d-0ee16aa5377d",
+        "3e360553-b956-4abf-99ff-81f70361f7a1",
+        "f2f3a7ec-d322-4de4-a996-763f57306ecf",
+        "0b89c982-6256-495e-9906-d065d6eb81ad",
+        "2a1f2f10-1c68-492b-8f04-06d7503aa354",
+        "897acda4-478c-4ee4-9834-57586fa4b997",
+        "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+        "861f98bc-879c-47b3-9587-8a2a518c739e"
+      ],
+      "description": "Adds the menu keyboard, replies on Telegram, saves chat and query logs"
+    },
+    {
+      "id": "23a4334c-9447-45e6-abe1-56e1ae6c12a7",
+      "name": "Daily alerts",
+      "nodeIds": [
+        "4409f6ff-fe90-4e6d-8e19-c8a25c144a49",
+        "8ce1e970-22df-4257-aaf5-e23b5eb000c9",
+        "c708dabf-88d1-4a5a-8bb8-7555d937a163",
+        "b4d2ae29-1391-4eef-900c-bafe76db3528",
+        "4209db3a-2f22-4d2c-91b8-dae5abab5c32",
+        "f62ddf6b-7314-4227-b10d-54a1ffc13594",
+        "15d94767-e9bc-4c1a-bab1-f5ff5059e2ba"
+      ],
+      "description": "Every 6 hours checks forecasts and messages opted-in farmers about weather risks"
+    }
+  ],
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-03_Market_Prices",
+  "active": false,
+  "notes": "Extracted node group from the supplied n8n workflow JSON. Cross-workflow links are not automatically rewired."
+}

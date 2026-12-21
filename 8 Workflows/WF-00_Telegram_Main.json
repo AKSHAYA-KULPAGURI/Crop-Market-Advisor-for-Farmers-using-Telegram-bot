@@ -1,0 +1,1388 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "45727161-81df-443f-be09-7a6109ab9ec0",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        192
+      ],
+      "webhookId": "708501b7-b5f2-403e-9001-675592a4943c",
+      "credentials": {
+        "telegramApi": {
+          "id": "csBzwMrCf3485yuH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "telegram_id",
+              "value": "={{ $json.message.from.id }}",
+              "type": "number"
+            },
+            {
+              "id": "e2",
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            },
+            {
+              "id": "e3",
+              "name": "text",
+              "value": "={{ ($json.message.text || $json.message.caption || \"\").trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "e5",
+              "name": "photo_file_id",
+              "value": "={{ $json.message.photo ? $json.message.photo[$json.message.photo.length - 1].file_id : \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "e6",
+              "name": "voice_file_id",
+              "value": "={{ $json.message.voice ? $json.message.voice.file_id : \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "e7",
+              "name": "input_type",
+              "value": "={{ $json.message.photo ? ($json.message.caption ? \"image_with_text\" : \"image\") : ($json.message.voice ? \"voice\" : \"text\") }}",
+              "type": "string"
+            },
+            {
+              "id": "e4",
+              "name": "first_name",
+              "value": "={{ $json.message.from.first_name || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "56b4540a-eb29-4d24-8376-5e3d6a640556",
+      "name": "Extract Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "market_resource_id",
+              "value": "9ef84268-d588-465a-a308-a864a43d0070",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "market_source",
+              "value": "Agmarknet via data.gov.in",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "market_update_note",
+              "value": "Mandi data is reported daily by markets; the date shown is the last reported arrival date, not live pricing.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "845d4072-b779-4696-9c0f-b41328149e26",
+      "name": "Bot Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2160,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "farmers",
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Extract Info\").first().json.telegram_id }}"
+            }
+          ]
+        }
+      },
+      "id": "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+      "name": "Get Farmer",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        896
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $('Extract Info').first().json;\nconst row = $input.first().json || {};\nconst farmer = (row.telegram_id !== undefined && row.telegram_id !== null) ? row : null;\nconst language = farmer && farmer.language ? farmer.language : \"English\";\nconst needs = !farmer || farmer.registration_status !== \"completed\" || farmer.registration_step === \"change_language\";\nreturn [{ json: { ...e, farmer, language, needs_registration: needs } }];"
+      },
+      "id": "2a70bc02-8b6c-4ab7-a25b-094a0bd88858",
+      "name": "Prepare Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "r1",
+              "leftValue": "={{ $json.needs_registration }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2e6587a9-9898-4809-a789-86b421ca0899",
+      "name": "Registration Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2416,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $input.first().json;\nconst f = c.farmer;\nconst text = String(c.text || \"\").trim();\nconst norm = s => String(s == null ? \"\" : s).trim().toLowerCase();\nconst li = l => l === \"Telugu\" ? 1 : (l === \"Hindi\" ? 2 : 0);\nconst esc = s => String(s).replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\nconst titleCase = s => s.split(\" \").map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(\" \");\nconst BAD = /[0-9@#$%^*()_+=<>{}|]/;\nconst LANGP = [\"🌐 Please choose your language\\n🌐 భాషను ఎంచుకోండి\\n🌐 अपनी भाषा चुनें\"];\nconst SAVED = [\"✅ Language saved.\", \"✅ భాష సేవ్ అయింది.\", \"✅ भाषा सेव हो गई।\"];\nconst RESUME = [\"Welcome back! Let us continue your registration.\", \"తిరిగి స్వాగతం! మీ రిజిస్ట్రేషన్ కొనసాగిద్దాం.\", \"वापसी पर स्वागत है! चलिए पंजीकरण जारी रखें।\"];\nconst INTRO = [\n  \"📝 Please send ALL your farm details in ONE message. Copy the form below, fill in after each colon, and send it back. Fields marked optional can be left blank.\",\n  \"📝 మీ వ్యవసాయ వివరాలన్నీ ఒకే సందేశంలో పంపండి. కింది ఫారం కాపీ చేసి, ప్రతి కోలన్ తర్వాత వివరాలు నింపి పంపండి. (optional) ఉన్నవి ఖాళీగా వదలవచ్చు.\",\n  \"📝 अपने खेत की सारी जानकारी एक ही संदेश में भेजें। नीचे का फ़ॉर्म कॉपी करें, हर कोलन के बाद भरें और भेजें। (optional) वाले खाने खाली छोड़ सकते हैं।\"\n];\nconst FIELDS = [\n  [\"name\", \"Name\", true],\n  [\"mobile\", \"Mobile (optional)\", false],\n  [\"state\", \"State (Telangana / Andhra Pradesh)\", true],\n  [\"district\", \"District\", true],\n  [\"village\", \"Village\", true],\n  [\"land_area\", \"Land area (number)\", true],\n  [\"land_unit\", \"Land unit (acres / hectares)\", true],\n  [\"soil_type\", \"Soil type (Red / Black / Sandy / Loamy / Clay) (optional)\", false],\n  [\"crops\", \"Crops (e.g. Paddy, Cotton)\", true],\n  [\"growth_stage\", \"Crop stage (Land preparation / Sowing / Growing / Flowering / Harvesting) (optional)\", false],\n  [\"alerts\", \"Alerts (yes / no)\", true]\n];\nconst DONE = [\"✅ Registration complete, {name}! You can now ask me about weather, market prices, crop advice and more. Use the menu below or just type your question.\", \"✅ రిజిస్ట్రేషన్ పూర్తైంది, {name}! వాతావరణం, మార్కెట్ ధరలు, పంట సలహాలు అడగవచ్చు. కింద మెనూ వాడండి లేదా మీ ప్రశ్న టైప్ చేయండి.\", \"✅ पंजीकरण पूरा हुआ, {name}! अब आप मौसम, बाजार भाव, फसल सलाह आदि पूछ सकते हैं। नीचे का मेनू इस्तेमाल करें या अपना सवाल लिखें।\"];\nconst CHANGED = [\"✅ Language changed to English.\", \"✅ భాష తెలుగుకు మార్చబడింది.\", \"✅ भाषा हिन्दी में बदल गई।\"];\nconst WELCOME = \"🌱 Welcome to Smart Farming Assistant!\\n\\nYour personal AI-powered farming companion.\\n\\nI can help you with:\\n🌦️ Live Weather Updates\\n💰 Real-Time Market Prices\\n🌾 Crop Recommendations\\n🦠 Pest and Disease Guidance\\n💧 Irrigation Advice\\n📊 Farming Information\\n\\nLet's register your farming details to provide personalized recommendations.\";\nconst base = { chat_id: c.chat_id, telegram_id: c.telegram_id, user_message: text, topic: \"registration\" };\nconst respond = o => [{ json: Object.assign({}, base, o) }];\nconst formText = vals => FIELDS.map(x => x[1] + \": \" + (vals && vals[x[0]] != null ? vals[x[0]] : \"\")).join(\"\\n\");\nconst askForm = (L, prefix, vals) => ({ reply: (prefix ? prefix + \"\\n\\n\" : \"\") + INTRO[L] + \"\\n\\n\" + formText(vals), kb: \"none\", buttons: [] });\nconst askLang = () => ({ reply: LANGP[0], kb: \"lang\", buttons: [\"తెలుగు\", \"हिन्दी\", \"English\"] });\n\nif (!f) {\n  const a = askLang();\n  return respond({ mode: \"create\", payload: { telegram_id: c.telegram_id, registration_status: \"in_progress\", registration_step: \"language\" }, language: \"English\", reply: WELCOME + \"\\n\\n\" + a.reply, kb: a.kb, buttons: a.buttons });\n}\nconst isChange = f.registration_step === \"change_language\";\nlet step = isChange ? \"language\" : (f.registration_step || \"language\");\nif (step !== \"language\" && step !== \"details\") step = \"language\";\nlet lang = f.language || \"English\";\nlet L = li(lang);\nif (!isChange && (text === \"\" || /^[/]start/i.test(text))) {\n  const a = step === \"language\" ? askLang() : askForm(L, \"\", null);\n  return respond({ mode: \"none\", payload: {}, language: lang, reply: RESUME[L] + \"\\n\\n\" + a.reply, kb: a.kb, buttons: a.buttons });\n}\nif (step === \"language\") {\n  const n = norm(text);\n  let val = null;\n  if (n.includes(\"tel\") || text.includes(\"తెలుగు\")) val = \"Telugu\";\n  else if (n.includes(\"hin\") || text.includes(\"हिन्दी\") || text.includes(\"हिंदी\")) val = \"Hindi\";\n  else if (n.includes(\"eng\")) val = \"English\";\n  if (!val) {\n    const a = askLang();\n    return respond({ mode: \"none\", payload: {}, language: lang, reply: \"Sorry, I could not understand that. Please choose a language.\\n\\n\" + a.reply, kb: a.kb, buttons: a.buttons });\n  }\n  L = li(val);\n  if (isChange) {\n    return respond({ mode: \"update\", payload: { language: val, registration_step: \"done\" }, language: val, reply: CHANGED[L], kb: \"menu\", buttons: [] });\n  }\n  const a = askForm(L, SAVED[L], null);\n  return respond({ mode: \"update\", payload: { language: val, registration_step: \"details\" }, language: val, reply: a.reply, kb: a.kb, buttons: a.buttons });\n}\n// details step: parse the one-message form\nconst raw = {};\ntext.split(/\\r?\\n/).forEach(line => {\n  const i = line.indexOf(\":\");\n  if (i < 1) return;\n  const k = norm(line.slice(0, i));\n  const v = line.slice(i + 1).trim();\n  let key = null;\n  if (k.startsWith(\"name\")) key = \"name\";\n  else if (k.startsWith(\"mobile\") || k.startsWith(\"phone\")) key = \"mobile\";\n  else if (k.startsWith(\"state\")) key = \"state\";\n  else if (k.startsWith(\"district\")) key = \"district\";\n  else if (k.startsWith(\"village\") || k.startsWith(\"town\")) key = \"village\";\n  else if (k.startsWith(\"land area\") || k === \"land\" || k.startsWith(\"area\")) key = \"land_area\";\n  else if (k.startsWith(\"land unit\") || k.startsWith(\"unit\")) key = \"land_unit\";\n  else if (k.startsWith(\"soil\")) key = \"soil_type\";\n  else if (k.startsWith(\"crop stage\") || k.startsWith(\"stage\") || k.startsWith(\"growth\")) key = \"growth_stage\";\n  else if (k.startsWith(\"crop\")) key = \"crops\";\n  else if (k.startsWith(\"alert\")) key = \"alerts\";\n  if (key) raw[key] = v;\n});\nconst val = {}; const errors = [];\nconst pickOne = (v, list) => { const n = norm(v); return list.find(o => o.some(a => n === a || n.includes(a)))?.[0] || null; };\nif (raw.name !== undefined && raw.name.length >= 2 && raw.name.length <= 60 && !BAD.test(raw.name)) val.name = titleCase(raw.name); else errors.push(\"Name\");\nif (raw.mobile) { let d = raw.mobile.replace(/[^0-9]/g, \"\"); if (d.length === 12 && d.startsWith(\"91\")) d = d.slice(2); if (/^[6-9][0-9]{9}$/.test(d)) val.mobile = d; else errors.push(\"Mobile (10 digits, or leave blank)\"); }\nconst st = pickOne(raw.state || \"\", [[\"Telangana\", \"telangana\", \"తెలంగాణ\", \"तेलंगाना\", \"ts\"], [\"Andhra Pradesh\", \"andhra\", \"ఆంధ్ర\", \"आंध्र\", \"ap\"]]);\nif (st) val.state = st; else errors.push(\"State (only Telangana or Andhra Pradesh)\");\nif (raw.district && raw.district.length >= 2 && raw.district.length <= 50 && !BAD.test(raw.district)) val.district = titleCase(raw.district); else errors.push(\"District\");\nif (raw.village && raw.village.length >= 2 && raw.village.length <= 50 && !BAD.test(raw.village)) val.village = titleCase(raw.village); else errors.push(\"Village\");\nconst m = String(raw.land_area || \"\").replace(/,/g, \"\").match(/^[0-9]+([.][0-9]+)?/);\nconst area = m ? parseFloat(m[0]) : NaN;\nif (isFinite(area) && area > 0 && area <= 10000) val.land_area = area; else errors.push(\"Land area (a number like 2.5)\");\nconst un = pickOne(raw.land_unit || \"\", [[\"acres\", \"acre\", \"ac\", \"ఎకరం\", \"ఎకరాలు\", \"एकड़\"], [\"hectares\", \"hectare\", \"ha\", \"హెక్టార్\", \"हेक्टेयर\"]]);\nif (un) val.land_unit = un; else errors.push(\"Land unit (acres or hectares)\");\nif (raw.soil_type) { const s = pickOne(raw.soil_type, [[\"Red\", \"red\"], [\"Black\", \"black\"], [\"Sandy\", \"sandy\", \"sand\"], [\"Loamy\", \"loam\"], [\"Clay\", \"clay\"]]); if (s) val.soil_type = s; else errors.push(\"Soil type (Red, Black, Sandy, Loamy, Clay, or leave blank)\"); }\nif (raw.crops && raw.crops.length >= 2 && raw.crops.length <= 100) val.crops = raw.crops; else errors.push(\"Crops\");\nif (raw.growth_stage) { const g = pickOne(raw.growth_stage, [[\"Land preparation\", \"land prep\", \"preparation\"], [\"Sowing\", \"sowing\"], [\"Growing\", \"growing\"], [\"Flowering\", \"flowering\"], [\"Harvesting\", \"harvest\"]]); if (g) val.growth_stage = g; else errors.push(\"Crop stage (Land preparation, Sowing, Growing, Flowering, Harvesting, or leave blank)\"); }\nconst al = pickOne(raw.alerts || \"\", [[\"yes\", \"yes\", \"y\", \"ok\", \"అవును\", \"हाँ\", \"haan\"], [\"no\", \"no\", \"n\", \"కాదు\", \"नहीं\"]]);\nif (al) val.alerts_enabled = (al === \"yes\"); else errors.push(\"Alerts (yes or no)\");\nif (errors.length) {\n  const shown = Object.assign({}, raw);\n  const msg = \"Sorry, I could not read these fields:\\n- \" + errors.join(\"\\n- \") + \"\\n\\nPlease correct them and send the whole form again.\";\n  const a = askForm(L, msg, shown);\n  return respond({ mode: \"none\", payload: {}, language: lang, reply: a.reply, kb: a.kb, buttons: a.buttons });\n}\nconst payload = Object.assign({}, val, { registration_step: \"done\", registration_status: \"completed\" });\nreturn respond({ mode: \"update\", payload, language: lang, reply: DONE[L].replace(\"{name}\", () => val.name), kb: \"menu\", buttons: [] });"
+      },
+      "id": "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+      "name": "Registration Engine",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4496,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: Object.assign({}, r.payload || {}, { _mode: r.mode }) }];"
+      },
+      "id": "60bd38e6-42a6-4823-853c-1295373b1801",
+      "name": "Payload Only",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4720,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "m1",
+                    "leftValue": "={{ $json._mode }}",
+                    "rightValue": "create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "m2",
+                    "leftValue": "={{ $json._mode }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "update"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "nothing to save"
+        }
+      },
+      "id": "ecba5275-c754-42f9-a908-538460000b17",
+      "name": "Save Mode",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4944,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "farmers",
+        "dataToSend": "autoMapInputData",
+        "inputsToIgnore": "_mode"
+      },
+      "id": "716ca876-d417-4d7e-ad5c-faba68862e20",
+      "name": "Create Farmer",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        5168,
+        496
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Registration Engine').first().json;\nconst out = Object.assign({}, r);\ndelete out.payload;\ndelete out.mode;\nreturn [{ json: out }];"
+      },
+      "id": "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15",
+      "name": "Restore Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5392,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "conversation_history",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "telegram_id",
+              "fieldValue": "={{ $json.telegram_id }}"
+            },
+            {
+              "fieldId": "user_message",
+              "fieldValue": "={{ $json.user_message }}"
+            },
+            {
+              "fieldId": "bot_reply",
+              "fieldValue": "={{ $json.raw_reply }}"
+            },
+            {
+              "fieldId": "language",
+              "fieldValue": "={{ $json.language }}"
+            }
+          ]
+        }
+      },
+      "id": "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+      "name": "Save Conversation",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        5776,
+        512
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "tableId": "query_logs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "request_id",
+              "fieldValue": "={{ \"REQ-\" + $now.toMillis() + \"-\" + Math.floor(Math.random() * 1000) }}"
+            },
+            {
+              "fieldId": "telegram_id",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.telegram_id }}"
+            },
+            {
+              "fieldId": "topic",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.topic }}"
+            },
+            {
+              "fieldId": "crop",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.crop }}"
+            },
+            {
+              "fieldId": "location",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.location }}"
+            },
+            {
+              "fieldId": "answer",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.raw_reply }}"
+            },
+            {
+              "fieldId": "source",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.source }}"
+            },
+            {
+              "fieldId": "data_date",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.data_date }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $(\"Attach Keyboard\").first().json.status }}"
+            }
+          ]
+        }
+      },
+      "id": "861f98bc-879c-47b3-9587-8a2a518c739e",
+      "name": "Save Query Log",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        6000,
+        512
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "farmers",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Registration Engine\").first().json.telegram_id }}"
+            }
+          ]
+        },
+        "dataToSend": "autoMapInputData",
+        "inputsToIgnore": "_mode"
+      },
+      "id": "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+      "name": "Update Farmer",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        5168,
+        688
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "pv1",
+              "leftValue": "={{ $json.input_type }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "text"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cb33ba68-65eb-4d3a-9017-8ac8d1a471fe",
+      "name": "Photo or Voice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "8xeE5jVObjmz8Aay"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "farmer_name": "={{ ($json.farmer && $json.farmer.name) || $json.first_name || '' }}",
+            "input_type": "={{ $json.input_type || 'text' }}",
+            "text": "={{ $json.text }}",
+            "photo_file_id": "={{ $json.photo_file_id || '' }}",
+            "voice_file_id": "={{ $json.voice_file_id || '' }}",
+            "language": "={{ $json.language }}",
+            "return_mode": "agent"
+          }
+        },
+        "options": {}
+      },
+      "id": "7fd6afee-d79d-421f-b730-568385f95198",
+      "name": "Crop Health Diagnosis",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3392,
+        16
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json || {};\nconst reply = j.reply_text || 'Sorry, I could not analyse that right now. Please try again or consult your local Agriculture Officer / KVK.';\nreturn [{ json: { reply } }];"
+      },
+      "id": "710e8922-20c9-4561-83f8-eaf4e1f712af",
+      "name": "Crop Health Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const MENU=[\n[\"weather\",\"🌦️ Weather Updates\",\"🌦️ వాతావరణ సమాచారం\",\"🌦️ मौसम की जानकारी\"],\n[\"market\",\"💰 Market Prices\",\"💰 మార్కెట్ ధరలు\",\"💰 बाजार भाव\"],\n[\"advice\",\"🌾 Farming Advice\",\"🌾 వ్యవసాయ సలహా\",\"🌾 खेती की सलाह\"],\n[\"disease\",\"🦠 Crop Disease Help\",\"🦠 పంట వ్యాధుల సహాయం\",\"🦠 फसल रोग सहायता\"],\n[\"irrigation\",\"💧 Irrigation Guidance\",\"💧 నీటిపారుదల సలహా\",\"💧 सिंचाई मार्गदर्शन\"],\n[\"crop_reco\",\"🌱 Crop Recommendations\",\"🌱 పంట సిఫార్సులు\",\"🌱 फसल सुझाव\"],\n[\"farm_details\",\"👨‍🌾 My Farm Details\",\"👨‍🌾 నా వ్యవసాయ వివరాలు\",\"👨‍🌾 मेरे खेत का विवरण\"],\n[\"reports\",\"📜 Previous Reports\",\"📜 గత నివేదికలు\",\"📜 पिछली रिपोर्ट\"],\n[\"language\",\"🌐 Change Language\",\"🌐 భాష మార్చు\",\"🌐 भाषा बदलें\"],\n[\"help\",\"📞 Help\",\"📞 సహాయం\",\"📞 मदद\"]\n];\nconst c = $input.first().json;\nconst t = String(c.text || \"\").trim();\nconst n = t.toLowerCase();\nlet intent = \"unknown\";\nlet alerts_value = null;\nfor (const m of MENU) { for (let i = 1; i <= 3; i++) { if (t === m[i] || n === m[i].toLowerCase()) intent = m[0]; } }\nif ([\"/start\",\"/menu\",\"/help\",\"menu\",\"help\"].includes(n)) intent = \"help\";\nif (n === \"/language\") intent = \"language\";\nif (n === \"/weather\") intent = \"weather\";\nif (n === \"/market\") intent = \"market\";\nif (n === \"/alerts_on\" || n === \"alerts on\") { intent = \"alerts\"; alerts_value = true; }\nif (n === \"/alerts_off\" || n === \"alerts off\" || n === \"stop alerts\") { intent = \"alerts\"; alerts_value = false; }\nreturn [{ json: Object.assign({}, c, { intent, alerts_value }) }];"
+      },
+      "id": "27363114-b6ee-43fd-9415-543839e1e251",
+      "name": "Match Button",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b1",
+              "leftValue": "={{ $json.intent }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "unknown"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "735e75ef-792d-4ee1-93ef-68a593f8817e",
+      "name": "Button Matched?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-weather",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "weather",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "weather"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-market",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "market",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "market"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-farm_details",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "farm_details",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "farm_details"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-reports",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "reports",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reports"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-language",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "language",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "language"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-alerts",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "alerts",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "alerts"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-help",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ri-disease",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "disease",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "crop_health"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "ai_advice"
+        }
+      },
+      "id": "4a318010-d5bb-45c0-88d1-ecd908c8c51e",
+      "name": "Route Intent",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3936,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const f = $('Prepare Context').first().json.farmer || {};\nconst v = x => (x === null || x === undefined || x === \"\") ? \"not provided\" : x;\nconst lines = [\n \"Your farm details:\",\n \"Name: \" + v(f.name),\n \"Mobile: \" + v(f.mobile),\n \"State: \" + v(f.state),\n \"District: \" + v(f.district),\n \"Village: \" + v(f.village),\n \"Language: \" + v(f.language),\n \"Land: \" + v(f.land_area) + \" \" + (f.land_unit || \"\"),\n \"Soil type: \" + v(f.soil_type),\n \"Main crops: \" + v(f.crops),\n \"Crop stage: \" + v(f.growth_stage),\n \"Alerts: \" + (f.alerts_enabled ? \"on\" : \"off\"),\n \"To change any detail, ask me or contact support.\"\n];\nreturn [{ json: { answer: lines.join(\"\\n\") } }];"
+      },
+      "id": "b53970f5-3f79-43e3-b8de-270957e8362b",
+      "name": "Farm Details Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "query_logs",
+        "limit": 5,
+        "orderBy": "created_at.desc",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Route Intent\").first().json.telegram_id }}"
+            }
+          ]
+        }
+      },
+      "id": "470897ea-fcee-475c-8789-4f4875fa82fc",
+      "name": "Get Reports",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3392,
+        896
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && r.topic);\nif (!rows.length) return [{ json: { answer: \"You have no previous reports yet. Ask me about weather, market prices or farming advice and I will save it here.\" } }];\nconst lines = [\"Your last \" + rows.length + \" reports:\"];\nrows.forEach((r, i) => {\n  const d = String(r.created_at || r.data_date || \"\").slice(0, 10);\n  lines.push((i + 1) + \". \" + d + \" - \" + r.topic + (r.crop ? \" (\" + r.crop + \")\" : \"\") + \": \" + String(r.answer || \"\").replace(/\\s+/g, \" \").slice(0, 200));\n});\nreturn [{ json: { answer: lines.join(\"\\n\") } }];"
+      },
+      "id": "85c82323-530e-49d8-bd60-69217e716c87",
+      "name": "Format Reports",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "farmers",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Route Intent\").first().json.telegram_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "registration_step",
+              "fieldValue": "change_language"
+            }
+          ]
+        }
+      },
+      "id": "9a158120-dbd1-4e9a-9826-7c04076d77b4",
+      "name": "Start Language Change",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3776,
+        1136
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { reply: \"🌐 Please choose your language\\n🌐 భాషను ఎంచుకోండి\\n🌐 अपनी भाषा चुनें\", kb: \"lang\", buttons: [\"తెలుగు\",\"हिन्दी\",\"English\"] } }];"
+      },
+      "id": "ace1b05f-0fe0-4b0a-8666-47ca7575292a",
+      "name": "Language Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4304,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "farmers",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "telegram_id",
+              "condition": "eq",
+              "keyValue": "={{ $(\"Route Intent\").first().json.telegram_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "alerts_enabled",
+              "fieldValue": "={{ $(\"Route Intent\").first().json.alerts_value ? \"true\" : \"false\" }}"
+            }
+          ]
+        }
+      },
+      "id": "45a92ee6-4b05-4e7b-ad6a-3a948b4c3e42",
+      "name": "Set Alerts",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3392,
+        1328
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "EvsBw581rBYzemoT",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const on = $('Match Button').first().json.alerts_value;\nreturn [{ json: { answer: on ? \"Farming alerts are now ON. I will warn you about heavy rain, extreme heat or cold, strong wind and seasonal reminders. Type alerts off to stop them.\" : \"Farming alerts are now OFF. Type alerts on any time to turn them back on.\" } }];"
+      },
+      "id": "1ded9d0a-0fbd-42e1-93d2-e69f07e0580b",
+      "name": "Alerts Confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        1520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { answer: \"I am your Smart Farming Assistant. Use the menu buttons or just type your question in Telugu, Hindi or English.\\nI can help with: weather updates, market prices, farming advice, crop disease help, irrigation guidance, crop recommendations, your farm details and previous reports.\\nTo change language press Change Language. To control alerts type: alerts on or alerts off.\" } }];"
+      },
+      "id": "24e0c8dd-e95c-481e-a83f-cc5a201e916b",
+      "name": "Help Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3776,
+        1712
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Info": {
+      "main": [
+        [
+          {
+            "node": "Bot Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot Settings": {
+      "main": [
+        [
+          {
+            "node": "Get Farmer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Farmer": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Registration Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registration Needed?": {
+      "main": [
+        [
+          {
+            "node": "Registration Engine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Photo or Voice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registration Engine": {
+      "main": [
+        [
+          {
+            "node": "Payload Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payload Only": {
+      "main": [
+        [
+          {
+            "node": "Save Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Mode": {
+      "main": [
+        [
+          {
+            "node": "Create Farmer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Farmer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Restore Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Farmer": {
+      "main": [
+        [
+          {
+            "node": "Restore Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Conversation": {
+      "main": [
+        [
+          {
+            "node": "Save Query Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Farmer": {
+      "main": [
+        [
+          {
+            "node": "Restore Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo or Voice?": {
+      "main": [
+        [
+          {
+            "node": "Crop Health Diagnosis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Match Button",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crop Health Diagnosis": {
+      "main": [
+        [
+          {
+            "node": "Crop Health Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Button": {
+      "main": [
+        [
+          {
+            "node": "Button Matched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Button Matched?": {
+      "main": [
+        [
+          {
+            "node": "Route Intent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Route Intent": {
+      "main": [
+        [],
+        [],
+        [
+          {
+            "node": "Farm Details Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Reports",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start Language Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Help Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Crop Health Diagnosis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Get Reports": {
+      "main": [
+        [
+          {
+            "node": "Format Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Language Change": {
+      "main": [
+        [
+          {
+            "node": "Language Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Alerts": {
+      "main": [
+        [
+          {
+            "node": "Alerts Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "nodeGroups": [
+    {
+      "id": "ca648f38-4e46-4d79-8150-f3ca7c34a12e",
+      "name": "Intake",
+      "nodeIds": [
+        "56b4540a-eb29-4d24-8376-5e3d6a640556",
+        "845d4072-b779-4696-9c0f-b41328149e26",
+        "6ad9d06b-3cd4-4898-ab2a-9b8b2da05959",
+        "2a70bc02-8b6c-4ab7-a25b-094a0bd88858"
+      ],
+      "description": "Telegram message arrives; loads the farmer record and bot settings from the database"
+    },
+    {
+      "id": "efc64162-0f18-49ef-9dad-805d2e5840ad",
+      "name": "Registration",
+      "nodeIds": [
+        "747a7d55-cbae-4e9e-9071-9cc93e70904f",
+        "60bd38e6-42a6-4823-853c-1295373b1801",
+        "ecba5275-c754-42f9-a908-538460000b17",
+        "716ca876-d417-4d7e-ad5c-faba68862e20",
+        "f4977c27-a904-4c83-83a2-d9278a3b73e5",
+        "cdfa1bb8-f8ea-4c5a-b7d8-a14f6a81ed15"
+      ],
+      "description": "New farmers pick a language, then fill one details form in a single reply; the bot re-sends it only if fields are wrong, then saves"
+    },
+    {
+      "id": "e2f39a35-6958-465c-9a91-bdaaabc39b2a",
+      "name": "Intent routing",
+      "nodeIds": [
+        "27363114-b6ee-43fd-9415-543839e1e251",
+        "735e75ef-792d-4ee1-93ef-68a593f8817e",
+        "515ba7ea-266f-4605-9e37-3e9fc34c1c35",
+        "3f260a09-fc27-4ed3-aca5-1564973adbaa",
+        "d0f43dcf-65f5-4d2b-864c-407aedc91a07",
+        "4a318010-d5bb-45c0-88d1-ecd908c8c51e"
+      ],
+      "description": "Matches menu buttons or uses AI to decide what the farmer wants"
+    },
+    {
+      "id": "4b1bfa3f-9ea7-49b9-a909-edb88b5226ff",
+      "name": "Weather",
+      "nodeIds": [
+        "5a4b97c8-e3b3-4ba9-a175-4f483a66a458",
+        "0cdd36af-767e-4b25-8aa4-88b65db4747b",
+        "49828c61-1704-4d20-b675-06c202701dcb",
+        "0ecf540e-3563-4f32-9381-91addeda3f05",
+        "7d29e29a-a079-4d6c-9307-a6a293dbfefe",
+        "b2c29692-fa06-4131-b278-f67269f9830e",
+        "bbb8aeb5-6a3b-4051-83de-54521a146459",
+        "e4fd257d-1aa2-4ddf-9cb6-475dc9e04907",
+        "e33ef553-1cc0-4c29-8312-025d68a502a5"
+      ],
+      "description": "Finds farm location, fetches 7-day forecast and writes a simple farming advisory"
+    },
+    {
+      "id": "4124cc31-25a7-4002-ae36-dc8a83082a02",
+      "name": "Market",
+      "nodeIds": [
+        "c9259fab-1a8c-4b29-8e6d-348755358072",
+        "89b769c3-504d-4b5d-8e1b-364377e5dc46",
+        "52e44302-843c-4b6c-80b0-94c456b8c39e",
+        "adf6b61b-9559-4b86-97b5-3e3ea31d871c",
+        "6e80cac3-4e44-435e-b6bc-63f19a5c6640",
+        "1b279d0e-596e-4665-9b01-4df03271861e",
+        "4e70caed-b924-49c4-9c02-165b198f5a9b"
+      ],
+      "description": "Fetches mandi prices for the farmer crop and compares nearby markets"
+    },
+    {
+      "id": "b96a0158-38e8-4b63-a4b1-a88c40511737",
+      "name": "AI advisor",
+      "nodeIds": [
+        "597120d8-de56-4886-bbbf-645ae864bda6",
+        "54e8ba27-0146-4c96-81c3-c732c6ae5a62",
+        "8d80faaf-45c6-4b56-b0f6-1349a0e0ff7d",
+        "a9df94d3-a7cc-4c9c-831c-67c2b681b1f1",
+        "db0a7d68-d60d-47b9-94b9-72c225918546",
+        "58285c35-ff71-4b95-9a15-1ac67a135f15",
+        "e22c5960-9dd1-4f47-b5c0-b690a95ad631",
+        "5d6edb73-fc43-420f-bf95-1536469cfe6f",
+        "6c66645a-f615-4f5c-8c74-b39a48cc9fbb"
+      ],
+      "description": "Answers farming questions using chat history, weather and price tools"
+    },
+    {
+      "id": "f6292428-98aa-420d-9b9d-027db02adf11",
+      "name": "Send and log",
+      "nodeIds": [
+        "6a254a5c-18e5-4ab0-ab2f-04dce01870d2",
+        "f4a304f4-5ec5-4a21-bc1d-0ee16aa5377d",
+        "3e360553-b956-4abf-99ff-81f70361f7a1",
+        "f2f3a7ec-d322-4de4-a996-763f57306ecf",
+        "0b89c982-6256-495e-9906-d065d6eb81ad",
+        "2a1f2f10-1c68-492b-8f04-06d7503aa354",
+        "897acda4-478c-4ee4-9834-57586fa4b997",
+        "dcc94cc5-e434-4459-bd5a-50a10dbf99e9",
+        "861f98bc-879c-47b3-9587-8a2a518c739e"
+      ],
+      "description": "Adds the menu keyboard, replies on Telegram, saves chat and query logs"
+    },
+    {
+      "id": "23a4334c-9447-45e6-abe1-56e1ae6c12a7",
+      "name": "Daily alerts",
+      "nodeIds": [
+        "4409f6ff-fe90-4e6d-8e19-c8a25c144a49",
+        "8ce1e970-22df-4257-aaf5-e23b5eb000c9",
+        "c708dabf-88d1-4a5a-8bb8-7555d937a163",
+        "b4d2ae29-1391-4eef-900c-bafe76db3528",
+        "4209db3a-2f22-4d2c-91b8-dae5abab5c32",
+        "f62ddf6b-7314-4227-b10d-54a1ffc13594",
+        "15d94767-e9bc-4c1a-bab1-f5ff5059e2ba"
+      ],
+      "description": "Every 6 hours checks forecasts and messages opted-in farmers about weather risks"
+    }
+  ],
+  "meta": {
+    "instanceId": "329ce4f1a87d355784f918f53913a3bce188358bc206c36b77c3f354f88a251d"
+  },
+  "name": "WF-00_Telegram_Main",
+  "active": false,
+  "notes": "Extracted node group from the supplied n8n workflow JSON. Cross-workflow links are not automatically rewired."
+}
