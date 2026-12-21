@@ -1,112 +1,75 @@
+
 # 🌾 Crop & Market Advisor for Farmers on Telegram
 
-**One Telegram chat for crop health, weather forecasts, mandi prices, and farming guidance.**
-
-An AI-powered agricultural assistant designed to help farmers get useful information through text messages, crop photos, voice notes, and shared locations in a simple and accessible way.
+### One Telegram chat for crop health, weather forecasts, mandi prices, and farming guidance.
 
 ## 📌 Project Overview
 
-Farmers often need to search different applications, government portals, and information sources to understand crop diseases, weather conditions, and market prices.
+The **Crop & Market Advisor for Farmers on Telegram** is an AI-powered agricultural assistance system designed to help farmers access important farming information through a single Telegram chatbot.
 
-The **Crop & Market Advisor for Farmers on Telegram** aims to bring these services together in one Telegram chatbot.
+Farmers can interact with the assistant using text messages, crop photographs, voice notes, and shared locations. The system identifies their requirements, connects to relevant tools and data sources, and provides simple responses in their preferred language.
 
-The system uses n8n automation, Google Gemini, Supabase, and external agricultural data sources to understand farmers' requests, retrieve relevant information, and provide simple responses in their preferred language.
+The project uses n8n for workflow automation, Google Gemini for AI capabilities, Supabase for data storage, and external APIs for weather and market information.
 
 ## 🎯 Problem Statement
 
-Farmers face several challenges:
+Farmers often face difficulties in accessing reliable agricultural information.
 
-- Identifying crop diseases and understanding symptoms at an early stage.
-- Getting weather information that helps with irrigation, spraying, and harvesting decisions.
-- Finding current mandi prices before selling their crops.
-- Accessing reliable agricultural guidance in their preferred language.
+Some common challenges include:
+
+- Identifying crop diseases at an early stage.
+- Understanding weather conditions before irrigation and spraying.
+- Finding current mandi prices before selling agricultural products.
+- Accessing reliable farming guidance in their preferred language.
 - Getting expert assistance when crop problems are serious or unclear.
 
 ## 💡 Proposed Solution
 
-The project provides four main types of assistance:
+The project provides four major agricultural assistance services.
 
-### 1. 🌱 Crop Health Diagnosis
+### 🌱 1. Crop Health Diagnosis
+
 - Analyses crop photographs using Google Gemini.
-- Identifies possible diseases and visible symptoms.
-- Searches a crop knowledge base for relevant information.
-- Provides confidence information, care suggestions, and prevention guidance.
-- Recommends contacting a local agriculture officer or Krishi Vigyan Kendra (KVK) for serious or unclear cases.
+- Identifies possible crop diseases and visible symptoms.
+- Retrieves relevant information from the agricultural knowledge base.
+- Provides confidence information, possible causes, care suggestions, and prevention guidance.
+- Recommends contacting agricultural experts or KVK for serious or unclear cases.
 
-### 2. 🌦️ Weather Forecasting
+### 🌦️ 2. Weather Forecasting
+
 - Retrieves weather forecasts using the Open-Meteo API.
 - Uses the farmer's location to obtain relevant weather information.
-- Generates farming advisories for spraying, irrigation, and harvesting.
-- Helps farmers consider rainfall, temperature, and wind conditions.
+- Generates farming advisories based on rainfall, temperature, and wind speed.
+- Helps farmers make informed irrigation, spraying, and harvesting decisions.
 
-### 3. 📊 Market Price Advisor
+### 📊 3. Market Price Advisor
+
 - Retrieves mandi market prices through the data.gov.in Agmarknet dataset.
-- Filters prices based on crop and location.
+- Filters records based on commodity and location.
 - Compares available market prices.
-- Provides minimum, maximum, and modal price information with the relevant source and date when available.
+- Provides minimum, maximum, and modal prices along with source and date when available.
 
-### 4. 👨‍🌾 General Farming Assistant
-- Answers questions related to sowing, soil preparation, irrigation, fertilisers, pest management, and storage.
-- Uses Gemini with information from the agricultural knowledge base.
+### 👨‍🌾 4. General Farming Assistant
+
+- Answers questions about sowing, soil preparation, irrigation, fertilisers, pest management, and storage.
+- Uses Google Gemini with information from the agricultural knowledge base.
 - Provides simple and practical farming guidance.
-
 
 ## 🏗️ System Architecture
 
-The system follows a modular workflow architecture using n8n.
+The project follows a modular architecture using n8n workflows.
 
-**Overall processing flow:**
+### Overall Workflow
 
-1. **Ask:** Farmer sends a text message, photograph, voice note, or location through Telegram.
+1. **Ask:** The farmer sends a text message, photograph, voice note, or location through Telegram.
 2. **Understand:** The system identifies the input type, topic, crop, and location.
 3. **Find Answer:** The AI Agent selects the appropriate workflow or tool.
 4. **Reply:** The response is simplified and translated into the farmer's preferred language.
-5. **Remember:** Farmer details, conversation history, and question-answer records are stored for future interactions.
-
-### Architecture Overview
-
-```text
-              FARMER
-                 |
-                 v
-          TELEGRAM BOT
-                 |
-                 v
-        MAIN N8N WORKFLOW
-                 |
-                 v
-             AI AGENT
-                 |
-       +---------+----------+
-       |         |          |
-       v         v          v
-   CROP       WEATHER     MARKET
-   HEALTH     FORECAST    PRICES
-       |         |          |
-       v         v          v
-  GEMINI +    OPEN-METEO  DATA.GOV.IN
-  KNOWLEDGE              (AGMARKNET)
-  BASE
-       |
-       +----------------------+
-                              |
-                              v
-                    GENERAL FARMING
-                         ASSISTANT
-                              |
-                              v
-                       REPLY BUILDER
-                              |
-                              v
-                       TELEGRAM REPLY
-                              |
-                              v
-                    SUPABASE / DATA STORE
+5. **Remember:** Farmer profiles, conversation history, and question-answer records are stored for future interactions.
 
 ## ⚙️ The Eight n8n Workflows
 
-
-The project is organised into eight modular workflows:
+The project is organised into eight modular workflows.
 
 | No. | Workflow | Purpose |
 |---|---|---|
@@ -118,6 +81,7 @@ The project is organised into eight modular workflows:
 | 06 | Weather Forecast | Retrieves forecasts and generates farming advisories |
 | 07 | Market Price Advisor | Retrieves, filters, and compares mandi prices |
 | 08 | Reply Builder | Simplifies, translates, delivers, and logs responses |
+
 
 ## 🛠️ Technologies Used
 
@@ -132,27 +96,28 @@ The project is organised into eight modular workflows:
 | Open-Meteo API | Weather forecast information |
 | data.gov.in / Agmarknet | Agricultural mandi market prices |
 
+
 ## 🧠 Knowledge Base and RAG
 
 The project uses Retrieval-Augmented Generation (RAG) to support answers with stored agricultural information.
 
-**Knowledge ingestion process:**
+### Knowledge Ingestion Process
 
 1. Identify active, not-yet-ingested document records from Google Sheets.
-2. Retrieve agricultural PDFs from Google Drive or URLs.
-3. Extract text from documents.
-4. Split extracted content into smaller chunks.
+2. Retrieve agricultural PDF documents from Google Drive or URLs.
+3. Extract text from the documents.
+4. Split the extracted content into smaller chunks.
 5. Generate embeddings using Gemini.
 6. Store the embeddings in the Supabase vector store.
-7. Retrieve relevant information when answering farmer questions.
+7. Retrieve relevant information when answering farmers' questions.
 
-The ingestion process includes handling broken document links, clearing old chunks, and controlling processing batches to manage API limits.
+The ingestion process also handles broken document links, old chunks, and API rate limits through controlled batch processing.
 
-## 🗄️ Farmer Data and Conversation Memory
+## 🗄️ Farmer Database and Conversation Memory
 
-The system is designed to maintain relevant farmer information for personalised follow-up conversations.
+The system maintains relevant farmer information to support personalised interactions and follow-up conversations.
 
-Information includes:
+### Information Stored
 
 - Farmer name and Telegram ID.
 - Village and location.
@@ -164,9 +129,9 @@ Information includes:
 
 Only necessary information should be stored, with appropriate protection for farmer data.
 
-## 🌐 Language and Communication Features
+## 🌐 Communication and Language Features
 
-The Telegram assistant is designed to support:
+The assistant is designed to support:
 
 - Text-based questions.
 - Crop photographs.
@@ -179,8 +144,8 @@ The Telegram assistant is designed to support:
 
 The project follows important safety principles:
 
-- **No invented data:** Market prices and weather forecasts must come from their respective data sources.
-- **No unsupported chemical doses:** Chemical recommendations must be grounded in reliable sources.
+- **No invented data:** Weather forecasts and market prices must come from their respective data sources.
+- **No unsupported chemical doses:** Chemical recommendations must be based on reliable information.
 - **Preliminary diagnosis:** AI-generated crop disease suggestions are not confirmed diagnoses.
 - **Expert escalation:** Serious or unclear crop problems should be referred to agricultural experts or KVK.
 - **Pesticide safety:** Farmers should follow product labels and use appropriate protective equipment.
@@ -201,7 +166,7 @@ The project follows important safety principles:
 
 ## 📚 Challenges and Learnings
 
-During the project development, we focused on addressing:
+During project development, we focused on addressing:
 
 - API rate limits through controlled batch processing.
 - Broken document links through error handling.
@@ -232,7 +197,6 @@ Crop-and-Market-Advisor-for-Farmers/
 │
 └── Workflow_Documentation_Crop_Mitra.docx
 
-
 ## ⚠️ Disclaimer
 
 This assistant is intended to provide agricultural information and decision support. AI-based crop assessments are preliminary and should not replace professional agricultural diagnosis. Weather and market information depend on external sources and availability. Farmers should verify important decisions with official sources and qualified agricultural experts.
@@ -241,5 +205,6 @@ This assistant is intended to provide agricultural information and decision supp
 
 We sincerely thank **Innomatics Research Labs** and **Malla Reddy University** for their guidance, learning opportunities, and support throughout this project.
 
-**Project Name:** Crop & Market Advisor for Farmers on Telegram  
+**Project Name:** Crop & Market Advisor for Farmers on Telegram
+
 **Domain:** Generative AI | n8n Automation | Agriculture | RAG
